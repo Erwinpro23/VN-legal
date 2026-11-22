@@ -1,0 +1,87 @@
+# ============================================
+# Python & Bytecode
+# ============================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# ============================================
+# Virtual Environments
+# ============================================
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# ============================================
+# Vector Databases & Local Stores
+# ============================================
+qdrant_db/
+qdrant_db_vn/
+*.sqlite3
+*.db
+
+# ============================================
+# Cache & Hugging Face / Model Checkpoints
+# ============================================
+.cache/
+huggingface/
+checkpoints/
+
+# ============================================
+# Heavy Raw Data & Generated Intermediate Files
+# ============================================
+*.pdf
+output/
+bench_result.csv
+
+# ============================================
+# Environment Variables & Secrets
+# ============================================
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# ============================================
+# IDEs & Editors
+# ============================================
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# ============================================
+# OS Generated Files
+# ============================================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+"output/" 
