@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Demo RAG Legal – FastAPI</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: auto;
+            padding: 2rem;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .1);
+        }
+
+        h1 {
+            color: #2c3e50;
+        }
+
+        form {
+            margin-top: 1rem;
+        }
+
+        input[type=text] {
+            width: 80%;
+            padding: .5rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        button {
+            padding: .5rem 1rem;
+            background: #2980b9;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .msg {
+            margin-top: 1rem;
+            padding: .75rem;
+            background: #e8f4fc;
+            border-left: 4px solid #2980b9;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>RAG Legal – FastAPI Demo</h1>
+        <p>Nhập một câu hỏi hoặc nội dung để demo cách FastAPI trả về kết quả.</p>
+        <form method="post" action="/echo">
+            <input type="text" name="msg" placeholder="Nhập tin nhắn..." required />
+            <button type="submit">Gửi</button>
+        </form>
+        {% if show_msg %}
+        <div class="msg">Bạn vừa gửi: <strong>{{ msg }}</strong></div>
+        {% endif %}
+    </div>
+</body>
+
+</html>

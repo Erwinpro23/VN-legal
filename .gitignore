@@ -53,6 +53,7 @@ checkpoints/
 *.pdf
 output/
 bench_result.csv
+eval_cache.jsonl
 
 # ============================================
 # Environment Variables & Secrets
@@ -66,11 +67,7 @@ bench_result.csv
 # ============================================
 # IDEs & Editors
 # ============================================
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+.vscode/
 .idea/
 *.swp
 *.swo
@@ -84,4 +81,3 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
-"output/" 

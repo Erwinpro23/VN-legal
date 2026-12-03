@@ -1,15 +1,9 @@
-"""Embed các file chunk luật (.jsonl) vào Qdrant local, dùng BAAI/bge-m3 (dense + sparse).
-
-Cài 1 lần:   pip install -U torch transformers qdrant-client
-Index:       python embed_luat.py                 (đọc mọi *.jsonl trong thư mục output/ cạnh script)
-             python embed_luat.py index D:/thu_muc_khac
-Tìm thử:     python embed_luat.py search "người lao động nghỉ hưu ở tuổi bao nhiêu"
-
-Chạy lại bao nhiêu lần cũng được: file không đổi thì bỏ qua, file đã sửa thì xoá bản cũ rồi nạp lại.
-Điều quá dài được cắt thành nhiều đoạn con (cùng chunk_id); khi tìm sẽ gộp lại theo Điều.
-"""
+import atexit
+from collections import Counter
 import hashlib
 import json
+import math
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -17,15 +11,65 @@ from pathlib import Path
 from qdrant_client import QdrantClient, models
 
 HERE = Path(__file__).resolve().parent
-DB_PATH = HERE / "qdrant_db"
+DB_PATH = HERE / "qdrant_db_vn"
 COLLECTION = "luat_lao_dong"
-MODEL = "BAAI/bge-m3"
+MODEL = "AITeamVN/Vietnamese_Embedding"
 MAX_CHARS = 3000   # ~1000 token tiếng Việt, xa giới hạn 8192 của bge-m3 và giữ vector "sắc" hơn
 OVERLAP = 300
 BATCH = 8
 DENSE_ONLY = False  # True = bỏ sparse khi tìm (bench dùng để so công bằng với model chỉ có dense)
+RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
 
 _m = None
+_reranker = None
+
+
+def load_reranker():
+    """Cross-encoder reranker (BAAI/bge-reranker-v2-m3) chấm điểm lại cặp (câu hỏi, đoạn luật)."""
+    global _reranker
+    if _reranker is None:
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        tok = AutoTokenizer.from_pretrained(RERANK_MODEL)
+        mod = AutoModelForSequenceClassification.from_pretrained(
+            RERANK_MODEL, dtype=torch.float16 if dev == "cuda" else torch.float32
+        ).to(dev).eval()
+        _reranker = (torch, tok, mod, dev)
+    return _reranker
+
+
+def rerank_hits(query, points, top_k=5):
+    """Chấm điểm lại danh sách Qdrant points bằng cross-encoder và gộp theo chunk_id."""
+    if not points:
+        return []
+    torch, tok, mod, dev = load_reranker()
+    pairs = []
+    for p in points:
+        pl = p.payload
+        head = " | ".join(x for x in (pl.get("van_ban"), pl.get("tieu_de")) if x)
+        text = f"{head}\n{pl.get('noi_dung', '')}" if head else pl.get("noi_dung", "")
+        pairs.append((query, text))
+
+    scores = []
+    for i in range(0, len(pairs), BATCH):
+        batch = tok(
+            pairs[i:i + BATCH], padding=True, truncation=True, max_length=1024, return_tensors="pt"
+        ).to(dev)
+        with torch.no_grad():
+            logits = mod(**batch, return_dict=True).logits.view(-1).float().cpu().tolist()
+        scores.extend(logits)
+
+    ranked = sorted(zip(scores, points), key=lambda x: x[0], reverse=True)
+    seen, hits = set(), []
+    for s, p in ranked:
+        cid = p.payload["chunk_id"]
+        if cid not in seen:
+            seen.add(cid)
+            hits.append(models.ScoredPoint(id=p.id, version=0, score=float(s), payload=p.payload))
+            if len(hits) >= top_k:
+                break
+    return hits
 
 
 def load_model():
@@ -37,7 +81,7 @@ def load_model():
         from transformers import AutoModel, AutoTokenizer
         dev = "cuda" if torch.cuda.is_available() else "cpu"
         tok = AutoTokenizer.from_pretrained(MODEL)
-        enc = AutoModel.from_pretrained(MODEL, torch_dtype=torch.float16 if dev == "cuda" else torch.float32).to(dev).eval()
+        enc = AutoModel.from_pretrained(MODEL, dtype=torch.float16 if dev == "cuda" else torch.float32).to(dev).eval()
         try:
             lin = torch.nn.Linear(enc.config.hidden_size, 1)
             lin.load_state_dict(torch.load(hf_hub_download(MODEL, "sparse_linear.pt"), map_location="cpu"))
@@ -115,6 +159,7 @@ def client():
     if DB_PATH in _clients:
         return _clients[DB_PATH]
     c = _clients[DB_PATH] = QdrantClient(path=str(DB_PATH))
+    atexit.register(c.close)  # đóng DB gọn khi thoát, tránh lỗi in ra lúc Python tắt
     if not c.collection_exists(COLLECTION):
         c.create_collection(
             COLLECTION,
@@ -156,23 +201,103 @@ def index(folder):
             models.PointStruct(id=pid, vector={"dense": d, "sparse": s} if s else {"dense": d}, payload=p)
             for (pid, _, p), d, s in zip(items, dense, sparse)
         ])
+        _bm25_cache.pop(DB_PATH, None)
         print(f"+ {f.name}: {len(rows)} chunk -> {len(items)} vector")
     print(f"Xong. Tổng {c.count(COLLECTION).count} vector trong {DB_PATH}")
 
 
-def search(query, k=5):
+_bm25_cache = {}
+_TOKEN_RE = re.compile(r"\w+", re.UNICODE)
+
+
+def _tokenize(text: str) -> list[str]:
+    return _TOKEN_RE.findall((text or "").lower())
+
+
+def build_bm25():
+    """Xây chỉ mục BM25 (lưu cache theo DB_PATH) từ toàn bộ chunk trong Qdrant."""
+    if DB_PATH in _bm25_cache:
+        return _bm25_cache[DB_PATH]
+    c = client()
+    points, offset = [], None
+    while True:
+        batch, offset = c.scroll(COLLECTION, limit=500, offset=offset, with_payload=True)
+        points.extend(batch)
+        if offset is None:
+            break
+    n = len(points)
+    tfs, df, doc_lens = [], Counter(), []
+    for p in points:
+        pl = p.payload or {}
+        text = " ".join(x for x in (pl.get("van_ban"), pl.get("tieu_de"), pl.get("noi_dung")) if x)
+        toks = _tokenize(text)
+        tf = Counter(toks)
+        tfs.append(tf)
+        doc_lens.append(len(toks))
+        for w in tf:
+            df[w] += 1
+    avgdl = (sum(doc_lens) / n) if n else 1.0
+    idf = {w: math.log((n - freq + 0.5) / (freq + 0.5) + 1.0) for w, freq in df.items()}
+    _bm25_cache[DB_PATH] = (points, tfs, idf, doc_lens, avgdl)
+    return _bm25_cache[DB_PATH]
+
+
+def bm25_search(query: str, limit: int = 20):
+    """Tìm top `limit` chunk bằng BM25 Okapi."""
+    points, tfs, idf, doc_lens, avgdl = build_bm25()
+    if not points:
+        return []
+    q_toks = _tokenize(query)
+    k1, b = 1.5, 0.75
+    scored = []
+    for idx, (p, tf, dl) in enumerate(zip(points, tfs, doc_lens)):
+        s = 0.0
+        for w in q_toks:
+            if w not in tf:
+                continue
+            f = tf[w]
+            s += idf.get(w, 0.0) * (f * (k1 + 1.0)) / (f + k1 * (1.0 - b + b * dl / avgdl))
+        if s > 0:
+            scored.append((s, idx, p))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [p for _, _, p in scored[:limit]]
+
+
+def rrf_merge(dense_points, sparse_points, k_rrf: int = 60):
+    """Gộp kết quả Dense và BM25 theo Reciprocal Rank Fusion (RRF)."""
+    scores, by_id = {}, {}
+    for lst in (dense_points, sparse_points):
+        for rank, p in enumerate(lst, 1):
+            pid = p.id
+            by_id[pid] = p
+            scores[pid] = scores.get(pid, 0.0) + 1.0 / (k_rrf + rank)
+    return [
+        models.ScoredPoint(id=pid, version=0, score=float(sc), payload=by_id[pid].payload)
+        for pid, sc in sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    ]
+
+
+def search(query, k=5, rerank=False, rerank_candidates=20):
     c = client()
     dense, sparse = encode([query])
-    if sparse[0] is None or DENSE_ONLY:
-        res = c.query_points(COLLECTION, query=dense[0], using="dense", limit=k * 4, with_payload=True).points
-    else:
+    fetch_k = max(k * 4, rerank_candidates) if rerank else k * 4
+    if DENSE_ONLY:
+        res = c.query_points(COLLECTION, query=dense[0], using="dense", limit=fetch_k, with_payload=True).points
+    elif sparse[0] is not None:
         res = c.query_points(
             COLLECTION,
-            prefetch=[models.Prefetch(query=dense[0], using="dense", limit=k * 4),
-                      models.Prefetch(query=sparse[0], using="sparse", limit=k * 4)],
+            prefetch=[models.Prefetch(query=dense[0], using="dense", limit=fetch_k),
+                      models.Prefetch(query=sparse[0], using="sparse", limit=fetch_k)],
             query=models.FusionQuery(fusion=models.Fusion.RRF),
-            limit=k * 4, with_payload=True,
+            limit=fetch_k, with_payload=True,
         ).points
+    else:
+        # Model chỉ có dense (vd. Vietnamese_Embedding): kết hợp thêm BM25 rồi gộp RRF
+        dense_res = c.query_points(COLLECTION, query=dense[0], using="dense", limit=fetch_k, with_payload=True).points
+        bm25_res = bm25_search(query, limit=fetch_k)
+        res = rrf_merge(dense_res, bm25_res)[:fetch_k]
+    if rerank:
+        return rerank_hits(query, res, top_k=k)
     seen, hits = set(), []
     for p in res:  # gộp các phần con của cùng một Điều
         if p.payload["chunk_id"] not in seen:

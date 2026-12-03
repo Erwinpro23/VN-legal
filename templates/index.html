@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FastAPI Demo – Legal RAG</title>
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+    <div class="container">
+        <h1>Legal RAG Demo</h1>
+        <p>Enter a question and see the echo response (demo placeholder).</p>
+        <form method="post" action="/echo">
+            <input type="text" name="msg" placeholder="Your question…" required />
+            <button type="submit">Ask</button>
+        </form>
+        {% if show_msg %}
+        <div class="result">
+            <strong>Echo:</strong> {{ msg }}
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>
