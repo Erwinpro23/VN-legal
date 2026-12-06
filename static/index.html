@@ -1,72 +1,303 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi">
 
 <head>
     <meta charset="UTF-8" />
-    <title>Demo RAG Legal – FastAPI</title>
-    <link rel="stylesheet" href="/static/style.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RAG Pháp Luật Lao Động</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
+        /* ── Reset & font ─────────────────────────────── */
+        * {
             margin: 0;
             padding: 0;
-            background: #f5f5f5;
+            box-sizing: border-box
         }
 
-        .container {
-            max-width: 800px;
-            margin: auto;
-            padding: 2rem;
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            color: #1a1a2e;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column
+        }
+
+        /* ── Header ───────────────────────────────────── */
+        header {
+            background: linear-gradient(135deg, #0f3460, #16213e);
+            color: #fff;
+            text-align: center;
+            padding: 1.8rem 1rem .8rem
+        }
+
+        header h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: .5px
+        }
+
+        header p {
+            font-size: .85rem;
+            opacity: .75;
+            margin-top: .35rem
+        }
+
+        /* ── Main ─────────────────────────────────────── */
+        main {
+            flex: 1;
+            max-width: 820px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.5rem 1rem 3rem
+        }
+
+        /* ── Chat area ────────────────────────────────── */
+        #chat {
+            display: flex;
+            flex-direction: column;
+            gap: .9rem;
+            margin-bottom: 1.2rem
+        }
+
+        .bubble {
+            max-width: 88%;
+            padding: .85rem 1.1rem;
+            border-radius: 14px;
+            line-height: 1.6;
+            font-size: .93rem;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            animation: fadeUp .25s ease
+        }
+
+        .user-bubble {
+            align-self: flex-end;
+            background: #0f3460;
+            color: #fff;
+            border-bottom-right-radius: 4px
+        }
+
+        .bot-bubble {
+            align-self: flex-start;
             background: #fff;
-            border-radius: 8px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, .1);
+            border: 1px solid #dde;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .06)
         }
 
-        h1 {
-            color: #2c3e50;
+        .bot-bubble .sources {
+            margin-top: .6rem;
+            font-size: .8rem;
+            color: #555;
+            border-top: 1px solid #eee;
+            padding-top: .5rem
         }
 
+        .bot-bubble .sources span {
+            display: block;
+            margin-top: .15rem
+        }
+
+        /* loading dots */
+        .loading span {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            margin: 0 2px;
+            background: #0f3460;
+            border-radius: 50%;
+            animation: dot 1.2s infinite
+        }
+
+        .loading span:nth-child(2) {
+            animation-delay: .2s
+        }
+
+        .loading span:nth-child(3) {
+            animation-delay: .4s
+        }
+
+        @keyframes dot {
+
+            0%,
+            80%,
+            100% {
+                opacity: .25;
+                transform: scale(.8)
+            }
+
+            40% {
+                opacity: 1;
+                transform: scale(1.1)
+            }
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px)
+            }
+
+            to {
+                opacity: 1;
+                transform: none
+            }
+        }
+
+        /* ── Input bar ────────────────────────────────── */
         form {
-            margin-top: 1rem;
+            display: flex;
+            gap: .5rem;
+            position: sticky;
+            bottom: 0;
+            background: #f0f2f5;
+            padding: .6rem 0
         }
 
         input[type=text] {
-            width: 80%;
-            padding: .5rem;
-            border: 1px solid #ccc;
-            border-radius: 4px;
+            flex: 1;
+            padding: .7rem 1rem;
+            border: 1.5px solid #ccd;
+            border-radius: 10px;
+            font-size: .95rem;
+            outline: none;
+            transition: border .2s
+        }
+
+        input[type=text]:focus {
+            border-color: #0f3460
         }
 
         button {
-            padding: .5rem 1rem;
-            background: #2980b9;
+            padding: .7rem 1.4rem;
+            background: #0f3460;
             color: #fff;
             border: none;
-            border-radius: 4px;
+            border-radius: 10px;
+            font-size: .95rem;
             cursor: pointer;
+            transition: background .2s
         }
 
-        .msg {
-            margin-top: 1rem;
-            padding: .75rem;
-            background: #e8f4fc;
-            border-left: 4px solid #2980b9;
+        button:hover {
+            background: #e94560
+        }
+
+        button:disabled {
+            opacity: .5;
+            cursor: default
+        }
+
+        /* ── Suggested questions ──────────────────────── */
+        .suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            margin-bottom: 1rem
+        }
+
+        .suggestions button {
+            padding: .45rem .9rem;
+            background: #fff;
+            color: #0f3460;
+            border: 1.5px solid #0f3460;
+            border-radius: 18px;
+            font-size: .82rem;
+            cursor: pointer;
+            transition: all .2s
+        }
+
+        .suggestions button:hover {
+            background: #0f3460;
+            color: #fff
+        }
+
+        /* ── Footer ───────────────────────────────────── */
+        footer {
+            text-align: center;
+            padding: .8rem;
+            font-size: .75rem;
+            color: #888;
+            background: #e8eaed
         }
     </style>
 </head>
 
 <body>
-    <div class="container">
-        <h1>RAG Legal – FastAPI Demo</h1>
-        <p>Nhập một câu hỏi hoặc nội dung để demo cách FastAPI trả về kết quả.</p>
-        <form method="post" action="/echo">
-            <input type="text" name="msg" placeholder="Nhập tin nhắn..." required />
-            <button type="submit">Gửi</button>
+    <header>
+        <h1>⚖️ Trợ Lý Pháp Luật Lao Động</h1>
+        <p>Hệ thống RAG – Truy vấn & Hỏi đáp dựa trên văn bản pháp luật Việt Nam</p>
+    </header>
+
+    <main>
+        <!-- Gợi ý câu hỏi -->
+        <div class="suggestions">
+            <button type="button" onclick="fillQ(this)">Thời gian thử việc tối đa?</button>
+            <button type="button" onclick="fillQ(this)">Nghỉ phép năm được bao nhiêu ngày?</button>
+            <button type="button" onclick="fillQ(this)">Làm thêm giờ tối đa trong tháng?</button>
+            <button type="button" onclick="fillQ(this)">Mức xử phạt khi không ký hợp đồng lao động?</button>
+        </div>
+
+        <div id="chat"></div>
+
+        <form id="form" autocomplete="off">
+            <input id="inp" type="text" placeholder="Nhập câu hỏi về luật lao động…" required autofocus />
+            <button id="btn" type="submit">Gửi</button>
+            <button type="button" onclick="resetChat()" title="Xóa lịch sử hội thoại" style="background:#6c757d">🔄
+                Mới</button>
         </form>
-        {% if show_msg %}
-        <div class="msg">Bạn vừa gửi: <strong>{{ msg }}</strong></div>
-        {% endif %}
-    </div>
+    </main>
+
+    <footer>Demo RAG – FastAPI &middot; Dữ liệu: Bộ luật Lao động, Nghị định 145/2020, 135/2020, 12/2022</footer>
+
+    <script>
+        const chat = document.getElementById('chat'), form = document.getElementById('form'), inp = document.getElementById('inp'), btn = document.getElementById('btn');
+        const sessionId = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+
+        function fillQ(el) { inp.value = el.textContent; inp.focus() }
+
+        async function resetChat() {
+            await fetch('/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sessionId }) });
+            chat.innerHTML = ''; inp.focus();
+        }
+
+        function addBubble(cls, html) {
+            const d = document.createElement('div');
+            d.className = 'bubble ' + cls;
+            d.innerHTML = html;
+            chat.appendChild(d);
+            d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            return d;
+        }
+
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            const q = inp.value.trim(); if (!q) return;
+            addBubble('user-bubble', q);
+            inp.value = ''; btn.disabled = true;
+
+            const loader = addBubble('bot-bubble loading', '<span></span><span></span><span></span>');
+
+            try {
+                const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q, session_id: sessionId }) });
+                const data = await res.json();
+                let html = data.answer.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                if (data.sources && data.sources.length) {
+                    html += '<div class="sources"><b>📚 Nguồn tham chiếu:</b>';
+                    data.sources.forEach((s, i) => {
+                        html += `<span>[${i + 1}] ${s.van_ban} (${s.so_hieu}) – ${s.tieu_de}${s.phan}</span>`;
+                    });
+                    html += '</div>';
+                }
+                loader.className = 'bubble bot-bubble';
+                loader.innerHTML = html;
+            } catch (err) {
+                loader.className = 'bubble bot-bubble';
+                loader.innerHTML = '❌ Lỗi kết nối: ' + err.message;
+            }
+            btn.disabled = false; inp.focus();
+        });
+    </script>
 </body>
 
 </html>
