@@ -1,9 +1,6 @@
 import atexit
-from collections import Counter
 import hashlib
 import json
-import math
-import re
 import sys
 import uuid
 from pathlib import Path
@@ -17,59 +14,59 @@ MODEL = "AITeamVN/Vietnamese_Embedding"
 MAX_CHARS = 3000   # ~1000 token tiếng Việt, xa giới hạn 8192 của bge-m3 và giữ vector "sắc" hơn
 OVERLAP = 300
 BATCH = 8
-DENSE_ONLY = False  # True = bỏ sparse khi tìm (bench dùng để so công bằng với model chỉ có dense)
-RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
+DENSE_ONLY = True  # baseline (chỉ dùng dense) + rerank
+# RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
 
 _m = None
-_reranker = None
+# _reranker = None
 
 
-def load_reranker():
-    """Cross-encoder reranker (BAAI/bge-reranker-v2-m3) chấm điểm lại cặp (câu hỏi, đoạn luật)."""
-    global _reranker
-    if _reranker is None:
-        import torch
-        from transformers import AutoModelForSequenceClassification, AutoTokenizer
-        dev = "cuda" if torch.cuda.is_available() else "cpu"
-        tok = AutoTokenizer.from_pretrained(RERANK_MODEL)
-        mod = AutoModelForSequenceClassification.from_pretrained(
-            RERANK_MODEL, dtype=torch.float16 if dev == "cuda" else torch.float32
-        ).to(dev).eval()
-        _reranker = (torch, tok, mod, dev)
-    return _reranker
+# def load_reranker():
+#     """Cross-encoder reranker (BAAI/bge-reranker-v2-m3) chấm điểm lại cặp (câu hỏi, đoạn luật)."""
+#     global _reranker
+#     if _reranker is None:
+#         import torch
+#         from transformers import AutoModelForSequenceClassification, AutoTokenizer
+#         dev = "cuda" if torch.cuda.is_available() else "cpu"
+#         tok = AutoTokenizer.from_pretrained(RERANK_MODEL)
+#         mod = AutoModelForSequenceClassification.from_pretrained(
+#             RERANK_MODEL, dtype=torch.float16 if dev == "cuda" else torch.float32
+#         ).to(dev).eval()
+#         _reranker = (torch, tok, mod, dev)
+#     return _reranker
 
 
-def rerank_hits(query, points, top_k=5):
-    """Chấm điểm lại danh sách Qdrant points bằng cross-encoder và gộp theo chunk_id."""
-    if not points:
-        return []
-    torch, tok, mod, dev = load_reranker()
-    pairs = []
-    for p in points:
-        pl = p.payload
-        head = " | ".join(x for x in (pl.get("van_ban"), pl.get("tieu_de")) if x)
-        text = f"{head}\n{pl.get('noi_dung', '')}" if head else pl.get("noi_dung", "")
-        pairs.append((query, text))
+# def rerank_hits(query, points, top_k=5):
+#     """Chấm điểm lại danh sách Qdrant points bằng cross-encoder và gộp theo chunk_id."""
+#     if not points:
+#         return []
+#     torch, tok, mod, dev = load_reranker()
+#     pairs = []
+#     for p in points:
+#         pl = p.payload
+#         head = " | ".join(x for x in (pl.get("van_ban"), pl.get("tieu_de")) if x)
+#         text = f"{head}\n{pl.get('noi_dung', '')}" if head else pl.get("noi_dung", "")
+#         pairs.append((query, text))
 
-    scores = []
-    for i in range(0, len(pairs), BATCH):
-        batch = tok(
-            pairs[i:i + BATCH], padding=True, truncation=True, max_length=1024, return_tensors="pt"
-        ).to(dev)
-        with torch.no_grad():
-            logits = mod(**batch, return_dict=True).logits.view(-1).float().cpu().tolist()
-        scores.extend(logits)
+#     scores = []
+#     for i in range(0, len(pairs), BATCH):
+#         batch = tok(
+#             pairs[i:i + BATCH], padding=True, truncation=True, max_length=1024, return_tensors="pt"
+#         ).to(dev)
+#         with torch.no_grad():
+#             logits = mod(**batch, return_dict=True).logits.view(-1).float().cpu().tolist()
+#         scores.extend(logits)
 
-    ranked = sorted(zip(scores, points), key=lambda x: x[0], reverse=True)
-    seen, hits = set(), []
-    for s, p in ranked:
-        cid = p.payload["chunk_id"]
-        if cid not in seen:
-            seen.add(cid)
-            hits.append(models.ScoredPoint(id=p.id, version=0, score=float(s), payload=p.payload))
-            if len(hits) >= top_k:
-                break
-    return hits
+#     ranked = sorted(zip(scores, points), key=lambda x: x[0], reverse=True)
+#     seen, hits = set(), []
+#     for s, p in ranked:
+#         cid = p.payload["chunk_id"]
+#         if cid not in seen:
+#             seen.add(cid)
+#             hits.append(models.ScoredPoint(id=p.id, version=0, score=float(s), payload=p.payload))
+#             if len(hits) >= top_k:
+#                 break
+#     return hits
 
 
 def load_model():
@@ -201,116 +198,39 @@ def index(folder):
             models.PointStruct(id=pid, vector={"dense": d, "sparse": s} if s else {"dense": d}, payload=p)
             for (pid, _, p), d, s in zip(items, dense, sparse)
         ])
-        _bm25_cache.pop(DB_PATH, None)
         print(f"+ {f.name}: {len(rows)} chunk -> {len(items)} vector")
     print(f"Xong. Tổng {c.count(COLLECTION).count} vector trong {DB_PATH}")
 
 
-_bm25_cache = {}
-_TOKEN_RE = re.compile(r"\w+", re.UNICODE)
-
-
-def _tokenize(text: str) -> list[str]:
-    return _TOKEN_RE.findall((text or "").lower())
-
-
-def build_bm25():
-    """Xây chỉ mục BM25 (lưu cache theo DB_PATH) từ toàn bộ chunk trong Qdrant."""
-    if DB_PATH in _bm25_cache:
-        return _bm25_cache[DB_PATH]
-    c = client()
-    points, offset = [], None
-    while True:
-        batch, offset = c.scroll(COLLECTION, limit=500, offset=offset, with_payload=True)
-        points.extend(batch)
-        if offset is None:
-            break
-    n = len(points)
-    tfs, df, doc_lens = [], Counter(), []
-    for p in points:
-        pl = p.payload or {}
-        text = " ".join(x for x in (pl.get("van_ban"), pl.get("tieu_de"), pl.get("noi_dung")) if x)
-        toks = _tokenize(text)
-        tf = Counter(toks)
-        tfs.append(tf)
-        doc_lens.append(len(toks))
-        for w in tf:
-            df[w] += 1
-    avgdl = (sum(doc_lens) / n) if n else 1.0
-    idf = {w: math.log((n - freq + 0.5) / (freq + 0.5) + 1.0) for w, freq in df.items()}
-    _bm25_cache[DB_PATH] = (points, tfs, idf, doc_lens, avgdl)
-    return _bm25_cache[DB_PATH]
-
-
-def bm25_search(query: str, limit: int = 20):
-    """Tìm top `limit` chunk bằng BM25 Okapi."""
-    points, tfs, idf, doc_lens, avgdl = build_bm25()
-    if not points:
-        return []
-    q_toks = _tokenize(query)
-    k1, b = 1.5, 0.75
-    scored = []
-    for idx, (p, tf, dl) in enumerate(zip(points, tfs, doc_lens)):
-        s = 0.0
-        for w in q_toks:
-            if w not in tf:
-                continue
-            f = tf[w]
-            s += idf.get(w, 0.0) * (f * (k1 + 1.0)) / (f + k1 * (1.0 - b + b * dl / avgdl))
-        if s > 0:
-            scored.append((s, idx, p))
-    scored.sort(key=lambda x: x[0], reverse=True)
-    return [p for _, _, p in scored[:limit]]
-
-
-def rrf_merge(dense_points, sparse_points, k_rrf: int = 60):
-    """Gộp kết quả Dense và BM25 theo Reciprocal Rank Fusion (RRF)."""
-    scores, by_id = {}, {}
-    for lst in (dense_points, sparse_points):
-        for rank, p in enumerate(lst, 1):
-            pid = p.id
-            by_id[pid] = p
-            scores[pid] = scores.get(pid, 0.0) + 1.0 / (k_rrf + rank)
-    return [
-        models.ScoredPoint(id=pid, version=0, score=float(sc), payload=by_id[pid].payload)
-        for pid, sc in sorted(scores.items(), key=lambda x: x[1], reverse=True)
-    ]
-
-
-def search(query, k=5, rerank=False, rerank_candidates=20):
-    c = client()
-    dense, sparse = encode([query])
-    fetch_k = max(k * 4, rerank_candidates) if rerank else k * 4
-    if DENSE_ONLY:
-        res = c.query_points(COLLECTION, query=dense[0], using="dense", limit=fetch_k, with_payload=True).points
-    elif sparse[0] is not None:
-        res = c.query_points(
-            COLLECTION,
-            prefetch=[models.Prefetch(query=dense[0], using="dense", limit=fetch_k),
-                      models.Prefetch(query=sparse[0], using="sparse", limit=fetch_k)],
-            query=models.FusionQuery(fusion=models.Fusion.RRF),
-            limit=fetch_k, with_payload=True,
-        ).points
-    else:
-        # Model chỉ có dense (vd. Vietnamese_Embedding): kết hợp thêm BM25 rồi gộp RRF
-        dense_res = c.query_points(COLLECTION, query=dense[0], using="dense", limit=fetch_k, with_payload=True).points
-        bm25_res = bm25_search(query, limit=fetch_k)
-        res = rrf_merge(dense_res, bm25_res)[:fetch_k]
-    if rerank:
-        return rerank_hits(query, res, top_k=k)
-    seen, hits = set(), []
-    for p in res:  # gộp các phần con của cùng một Điều
-        if p.payload["chunk_id"] not in seen:
-            seen.add(p.payload["chunk_id"])
-            hits.append(p)
-    return hits[:k]
+# def search(query, k=5, rerank=False, rerank_candidates=10):
+#     c = client()
+#     dense, sparse = encode([query])
+#     fetch_k = max(k * 4, rerank_candidates) if rerank else k * 4
+#     if DENSE_ONLY or sparse[0] is None:
+#         res = c.query_points(COLLECTION, query=dense[0], using="dense", limit=fetch_k, with_payload=True).points
+#     else:
+#         res = c.query_points(
+#             COLLECTION,
+#             prefetch=[models.Prefetch(query=dense[0], using="dense", limit=fetch_k),
+#                       models.Prefetch(query=sparse[0], using="sparse", limit=fetch_k)],
+#             query=models.FusionQuery(fusion=models.Fusion.RRF),
+#             limit=fetch_k, with_payload=True,
+#         ).points
+#     if rerank:
+#         return rerank_hits(query, res, top_k=k)
+#     seen, hits = set(), []
+#     for p in res:  # gộp các phần con của cùng một Điều
+#         if p.payload["chunk_id"] not in seen:
+#             seen.add(p.payload["chunk_id"])
+#             hits.append(p)
+#     return hits[:k]
 
 
 def main():
     args = sys.argv[1:]
     if args and args[0] == "search":
         q = " ".join(args[1:]) or input("Câu hỏi: ")
-        for i, p in enumerate(search(q), 1):
+        for i, p in enumerate(search(q, rerank=True), 1):
             pl = p.payload
             phan = f" (phần {pl['phan']}/{pl['so_phan']})" if pl["so_phan"] > 1 else ""
             print(f"\n#{i} [{p.score:.3f}] {pl['van_ban']} - {pl['tieu_de']}{phan} - trang {pl['trang']}")

@@ -18,10 +18,15 @@ import embed_luat
 # ── Load .env & khởi tạo Groq client ──────────────────────────────
 load_env()
 
-MODEL = os.environ.get("GROQ_MODEL", "qwen/qwen3.8-27b")
+# MODEL = os.environ.get("GROQ_MODEL", "qwen/qwen3.8-27b")
+# groq = OpenAI(
+#     api_key=os.environ.get("GROQ_API_KEY"),
+#     base_url="https://api.groq.com/openai/v1",
+# )
+MODEL = "gemini-2.5-flash"
 groq = OpenAI(
-    api_key=os.environ.get("GROQ_API_KEY"),
-    base_url="https://api.groq.com/openai/v1",
+    api_key=os.environ.get("GEMINI_API_KEY"),
+    base_url="https://generativelanguage.googleapis.com/v1beta/openai",
 )
 memory = ConversationMemory(
     max_turns=int(os.environ.get("MEMORY_TURNS", "6")),
@@ -32,10 +37,10 @@ memory = ConversationMemory(
 # ── Preload model embedding + Qdrant khi server khởi động ─────────
 @asynccontextmanager
 async def lifespan(app):
-    print("⏳ Đang load model embedding, reranker, BM25 & kết nối Qdrant...")
+    print("⏳ Đang load model embedding, reranker & kết nối Qdrant...")
     embed_luat.load_model()
     embed_luat.load_reranker()
-    embed_luat.build_bm25()
+    embed_luat.client()
     print("✅ Sẵn sàng!")
     yield
 
