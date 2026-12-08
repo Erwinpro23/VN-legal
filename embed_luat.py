@@ -202,28 +202,29 @@ def index(folder):
     print(f"Xong. Tổng {c.count(COLLECTION).count} vector trong {DB_PATH}")
 
 
-# def search(query, k=5, rerank=False, rerank_candidates=10):
-#     c = client()
-#     dense, sparse = encode([query])
-#     fetch_k = max(k * 4, rerank_candidates) if rerank else k * 4
-#     if DENSE_ONLY or sparse[0] is None:
-#         res = c.query_points(COLLECTION, query=dense[0], using="dense", limit=fetch_k, with_payload=True).points
-#     else:
-#         res = c.query_points(
-#             COLLECTION,
-#             prefetch=[models.Prefetch(query=dense[0], using="dense", limit=fetch_k),
-#                       models.Prefetch(query=sparse[0], using="sparse", limit=fetch_k)],
-#             query=models.FusionQuery(fusion=models.Fusion.RRF),
-#             limit=fetch_k, with_payload=True,
-#         ).points
-#     if rerank:
-#         return rerank_hits(query, res, top_k=k)
-#     seen, hits = set(), []
-#     for p in res:  # gộp các phần con của cùng một Điều
-#         if p.payload["chunk_id"] not in seen:
-#             seen.add(p.payload["chunk_id"])
-#             hits.append(p)
-#     return hits[:k]
+def search(query, k=5, rerank=False, rerank_candidates=10):
+    c = client()
+    dense, sparse = encode([query])
+    use_rerank = rerank and "rerank_hits" in globals()
+    fetch_k = max(k * 4, rerank_candidates) if use_rerank else k * 4
+    if DENSE_ONLY or sparse[0] is None:
+        res = c.query_points(COLLECTION, query=dense[0], using="dense", limit=fetch_k, with_payload=True).points
+    else:
+        res = c.query_points(
+            COLLECTION,
+            prefetch=[models.Prefetch(query=dense[0], using="dense", limit=fetch_k),
+                      models.Prefetch(query=sparse[0], using="sparse", limit=fetch_k)],
+            query=models.FusionQuery(fusion=models.Fusion.RRF),
+            limit=fetch_k, with_payload=True,
+        ).points
+    if use_rerank:
+        return rerank_hits(query, res, top_k=k)
+    seen, hits = set(), []
+    for p in res:  # gộp các phần con của cùng một Điều
+        if p.payload["chunk_id"] not in seen:
+            seen.add(p.payload["chunk_id"])
+            hits.append(p)
+    return hits[:k]
 
 
 def main():

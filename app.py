@@ -38,9 +38,10 @@ memory = ConversationMemory(
 # ── Preload model embedding + Qdrant khi server khởi động ─────────
 @asynccontextmanager
 async def lifespan(app):
-    print("⏳ Đang load model embedding, reranker & kết nối Qdrant...")
+    print("⏳ Đang load model embedding & kết nối Qdrant...")
     embed_luat.load_model()
-    embed_luat.load_reranker()
+    if hasattr(embed_luat, "load_reranker"):
+        embed_luat.load_reranker()
     embed_luat.client()
     print("✅ Sẵn sàng!")
     yield
