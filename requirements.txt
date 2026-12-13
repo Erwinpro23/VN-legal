@@ -1,0 +1,20 @@
+# Web API & Server (app.py)
+fastapi
+uvicorn[standard]
+pydantic
+
+# LLM & Hugging Face Hub (app.py, hoi_dap.py, eval_full.py, embed_luat.py, extract_luat.py)
+openai
+huggingface-hub
+
+# Embedding, Reranker & Vector DB (embed_luat.py, truy_van.py, bench.py)
+qdrant-client
+torch
+transformers
+
+# Document Extraction & OCR (extract_luat.py, docx_to_jsonl.py)
+python-docx
+lxml
+PyMuPDF
+pytesseract
+Pillow
