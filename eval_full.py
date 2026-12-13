@@ -22,6 +22,7 @@ from openai import APIStatusError, OpenAI
 
 import bench as B
 import embed_luat as E
+import search_luat as S
 from truy_van import SYSTEM, format_context, load_env
 
 load_env()
@@ -241,7 +242,7 @@ def run_eval(args):
         faith_scores, match_scores, ground_scores = [], [], []
 
         for idx, q in enumerate(questions, 1):
-            hits = E.search(q["question"], k=RETRIEVAL_K, rerank=use_rerank, rerank_candidates=20)
+            hits = S.search(q["question"], k=RETRIEVAL_K, rerank=use_rerank, rerank_candidates=20)
             rank = next((i for i, h in enumerate(hits, 1) if B.is_hit(h.payload, q)), None)
             ranks.append(rank)
 

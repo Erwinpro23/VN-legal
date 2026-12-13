@@ -15,6 +15,7 @@ from openai import APIStatusError, OpenAI
 from memory import ConversationMemory
 from truy_van import build_messages, load_env, make_summarizer, retrieve, rewrite_query, strip_think
 import embed_luat
+import search_luat
 
 # ── Load .env & khởi tạo Groq client ──────────────────────────────
 load_env()
@@ -40,8 +41,8 @@ memory = ConversationMemory(
 async def lifespan(app):
     print("⏳ Đang load model embedding & kết nối Qdrant...")
     embed_luat.load_model()
-    if hasattr(embed_luat, "load_reranker"):
-        embed_luat.load_reranker()
+    if hasattr(search_luat, "load_reranker"):
+        search_luat.load_reranker()
     embed_luat.client()
     print("✅ Sẵn sàng!")
     yield

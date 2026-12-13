@@ -14,6 +14,7 @@ import re
 import sys
 
 import embed_luat as E
+import search_luat as S
 
 ENV_FILE = E.HERE / ".env"
 ENV_KEYS = []  # tên các biến đọc được từ .env (để báo lỗi, không in giá trị)
@@ -198,7 +199,7 @@ def add_refs(hits, max_ref=MAX_REF):
 
 
 def retrieve(question, k=K, max_ref=MAX_REF):
-    return add_refs([h.payload for h in E.search(question, k=k, rerank=True)], max_ref)
+    return add_refs([h.payload for h in S.search(question, k=k, rerank=True)], max_ref)
 
 
 def label(p):

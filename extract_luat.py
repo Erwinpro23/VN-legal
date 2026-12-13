@@ -115,8 +115,10 @@ def ocr_to_md(pdf_path, lang, dpi, tesseract_cmd):
     import pytesseract
     from PIL import Image
 
-    if tesseract_cmd and Path(tesseract_cmd).exists():  # không có file này thì dùng tesseract trong PATH
-        pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
+    for cand in (tesseract_cmd, Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Tesseract-OCR/tesseract.exe"):
+        if cand and Path(cand).is_file():  # không có file này thì dùng tesseract trong PATH
+            pytesseract.pytesseract.tesseract_cmd = str(cand)
+            break
     out, fn_no, chap = [], 0, 0
     with fitz.open(pdf_path) as doc:
         for i, page in enumerate(doc, 1):
