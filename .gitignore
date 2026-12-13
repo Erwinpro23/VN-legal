@@ -1,29 +1,49 @@
-# Python & Virtualenv
+# Python & Virtualenv / Conda
 __pycache__/
 *.py[cod]
+*$py.class
 .venv/
 venv/
 env/
+.conda/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
 
-# Vector DB & Cache
+# Vector DB & Model Cache
 qdrant_db/
-qdrant_db_vn/
+qdrant_db_*/
 *.sqlite3
 *.db
 .cache/
+models/
 
-# Raw Data & Generated Outputs
+# Raw Legal Documents & Generated Outputs
 data/
+input/
 output/
 *.pdf
+*.doc
 *.docx
+*.jsonl
 bench_result.csv
 eval_cache.jsonl
 
-# Secrets & IDE & OS
+# Logs & Temp
+*.log
+*.tmp
+
+# Secrets & Environment
 .env
 .env.*
+!.env.example
+
+# IDE & OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+Desktop.ini

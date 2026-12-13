@@ -17,6 +17,8 @@ from truy_van import build_messages, load_env, make_summarizer, retrieve, rewrit
 import embed_luat
 import search_luat
 
+embed_luat.DENSE_ONLY = True  # Chỉ dùng Dense + Rerank, không dùng Hybrid
+
 # ── Load .env & khởi tạo Groq client ──────────────────────────────
 load_env()
 
@@ -108,7 +110,7 @@ async def ask(body: Question):
             "rewritten": rewritten,
         }
 
-    # ── Bước 2b: Liên quan → RAG (Hybrid + Rerank) với câu hỏi đã viết lại ──
+    # ── Bước 2b: Liên quan → RAG (Dense + Rerank) với câu hỏi đã viết lại ──
     hits = retrieve(rewritten)
 
     try:

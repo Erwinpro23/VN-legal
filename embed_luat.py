@@ -87,7 +87,9 @@ def build_points(rows, fname, fhash):
     """Trả về list (point_id, text_để_embed, payload)."""
     items = []
     for r in rows:
-        parts = split_text(r.get("noi_dung", ""))
+        if "id" not in r or "noi_dung" not in r:
+            continue
+        parts = split_text(r["noi_dung"])
         for i, part in enumerate(parts):
             head = " | ".join(x for x in (r.get("van_ban"), r.get("chuong"), r.get("tieu_de")) if x)
             if len(parts) > 1:
@@ -142,6 +144,9 @@ def index(folder):
             except json.JSONDecodeError as e:
                 print(f"  ! {f.name} dòng {n} lỗi JSON, bỏ qua: {e}")
         items = build_points(rows, f.name, fhash)
+        if not items:
+            print(f"= {f.name}: không có chunk hợp lệ (thiếu 'id'/'noi_dung'), bỏ qua")
+            continue
         dense, sparse = encode([t for _, t, _ in items])
         c.delete(COLLECTION, points_selector=models.FilterSelector(filter=file_filter(f.name)))
         c.upsert(COLLECTION, points=[
