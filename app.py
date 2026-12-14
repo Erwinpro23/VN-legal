@@ -27,7 +27,6 @@ from truy_van import (
     van_ban_trong_db,
 )
 
-# Chỉ dùng Dense + Cross-Encoder Rerank, không dùng Hybrid
 embed_luat.DENSE_ONLY = True
 
 load_env()
@@ -62,11 +61,19 @@ def create_llm_client() -> tuple[str, OpenAI, str]:
     )
 
 
-PROVIDER_NAME, llm, MODEL = create_llm_client()
-memory = ConversationMemory(
-    max_turns=int(os.environ.get("MEMORY_TURNS", "6")),
-    summarizer=make_summarizer(llm, MODEL),
-)
+PROVIDER_NAME: str = ""
+llm: OpenAI | None = None
+MODEL: str = ""
+memory = ConversationMemory(max_turns=int(os.environ.get("MEMORY_TURNS", "6")))
+
+
+def get_llm() -> tuple[str, OpenAI, str]:
+    """Khởi tạo (1 lần) và trả về (provider_name, client, model)."""
+    global PROVIDER_NAME, llm, MODEL
+    if llm is None:
+        PROVIDER_NAME, llm, MODEL = create_llm_client()
+        memory.summarizer = make_summarizer(llm, MODEL)
+    return PROVIDER_NAME, llm, MODEL
 
 CLASSIFY_PROMPT = """Bạn là bộ lọc câu hỏi. Hãy phân loại câu sau là "LUAT" (liên quan pháp luật lao động Việt Nam, bảo hiểm xã hội, việc làm, an toàn vệ sinh lao động, hợp đồng, tiền lương, nghỉ phép, hưu trí, người lao động đi làm việc ở nước ngoài, hợp tác xã) hay "KHAC" (vô nghĩa, spam, hoặc không liên quan các lĩnh vực trên).
 Chỉ trả lời đúng 1 từ: LUAT hoặc KHAC.
@@ -82,12 +89,13 @@ OFF_TOPIC_MSG = (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("⏳ Đang load model embedding, reranker & kết nối Qdrant...")
+    provider, _, model = get_llm()
     embed_luat.load_model()
     if hasattr(search_luat, "load_reranker"):
         search_luat.load_reranker()
     embed_luat.client()
     van_ban_trong_db()
-    print(f"✅ Sẵn sàng! ({PROVIDER_NAME}: {MODEL} | Dense + Rerank)")
+    print(f"✅ Sẵn sàng! ({provider}: {model} | Dense + Rerank)")
     yield
     for c in embed_luat._clients.values():
         c.close()
@@ -107,9 +115,10 @@ class ResetReq(BaseModel):
 
 def is_legal_question(question: str) -> bool:
     """Phân loại câu hỏi có liên quan đến phạm vi pháp luật của hệ thống hay không."""
+    _, client, model = get_llm()
     try:
-        resp = llm.chat.completions.create(
-            model=MODEL,
+        resp = client.chat.completions.create(
+            model=model,
             max_tokens=20,
             temperature=0,
             messages=[{"role": "user", "content": CLASSIFY_PROMPT.format(q=question)}],
@@ -117,23 +126,24 @@ def is_legal_question(question: str) -> bool:
         raw = strip_think(resp.choices[0].message.content or "")
         return "LUAT" in raw.upper()
     except Exception:
-        return True  # Nếu lỗi phân loại thì cứ tra cứu bình thường
+        return True
 
 
 def generate_answer(question: str, hits: list[dict], history_text: str) -> str:
     """Sinh câu trả lời từ các điều luật đã truy xuất."""
+    provider, client, model = get_llm()
     try:
-        resp = llm.chat.completions.create(
-            model=MODEL,
+        resp = client.chat.completions.create(
+            model=model,
             max_tokens=4096,
             temperature=0.6,
             messages=build_messages(question, hits, history_text),
         )
         return strip_think(resp.choices[0].message.content or "")
     except APIStatusError as e:
-        return f"⚠️ Lỗi {PROVIDER_NAME} API ({e.status_code}): {e.message}"
+        return f"⚠️ Lỗi {provider} API ({e.status_code}): {e.message}"
     except Exception as e:
-        return f"⚠️ Lỗi kết nối {PROVIDER_NAME}: {e}"
+        return f"⚠️ Lỗi kết nối {provider}: {e}"
 
 
 def format_sources(hits: list[dict]) -> list[dict]:
@@ -148,6 +158,16 @@ def format_sources(hits: list[dict]) -> list[dict]:
             "phan": phan,
         })
     return sources
+
+
+@app.get("/api/health")
+def health():
+    return {
+        "status": "ok",
+        "dense_only": embed_luat.DENSE_ONLY,
+        "provider": PROVIDER_NAME or "uninitialized",
+        "model": MODEL or "uninitialized",
+    }
 
 
 @app.post("/api/reset")
@@ -165,10 +185,10 @@ def ask(body: Question):
         memory.clear(body.session_id)
         return {"answer": "Đã xóa lịch sử hội thoại.", "sources": []}
 
+    _, client, model = get_llm()
     history_text = memory.format_history(body.session_id)
-    rewritten = rewrite_query(question, history_text, llm, MODEL)
+    rewritten = rewrite_query(question, history_text, client, model)
 
-    # Dùng câu đã viết lại để nhận diện đúng câu hỏi nối tiếp
     if not is_legal_question(rewritten):
         return {
             "answer": OFF_TOPIC_MSG,
@@ -176,7 +196,6 @@ def ask(body: Question):
             "rewritten": rewritten,
         }
 
-    # RAG (Dense + Cross-Encoder Rerank + Tham chiếu chéo)
     hits = retrieve(rewritten)
     answer = generate_answer(question, hits, history_text)
     sources = format_sources(hits)

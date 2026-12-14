@@ -89,10 +89,13 @@ def search(query, k=5, rerank=False, rerank_candidates=10):
 
 
 def main():
-    args = sys.argv[1:]
-    if args and args[0] == "search":
-        args = args[1:]
-    q = " ".join(args) or input("Câu hỏi: ")
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Tìm kiếm & rerank đoạn luật trong Qdrant DB")
+    ap.add_argument("query", nargs="*", help="Câu hỏi cần tra cứu (để trống để nhập tương tác)")
+    parsed = ap.parse_args()
+    parts = parsed.query[1:] if parsed.query and parsed.query[0] == "search" else parsed.query
+    q = " ".join(parts) or input("Câu hỏi: ")
     for i, p in enumerate(search(q, rerank=True), 1):
         pl = p.payload
         phan = f" (phần {pl['phan']}/{pl['so_phan']})" if pl["so_phan"] > 1 else ""

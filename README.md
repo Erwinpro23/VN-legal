@@ -103,12 +103,16 @@ VN-legal/
 ├── app.py               # Backend FastAPI (Dense + Rerank, Gemini/Groq) phục vụ Web UI
 ├── static/index.html    # Giao diện chat Web demo
 ├── hoi_dap.py           # CLI hỏi đáp streaming multi-turn (Groq)
+├── test_cli.py          # Bộ kiểm thử CLI (offline unit/integration tests + live smoke)
 ├── bench.py             # So sánh các mô hình embedding (Recall@1, Recall@5, MRR@10)
 ├── eval_full.py         # Đánh giá end-to-end (Retrieval + Faithfulness + Citation Match/Grounded)
 ├── eval_questions.csv   # Bộ 32 câu hỏi chuẩn kèm đáp án & căn cứ pháp lý
 ├── bench_result.csv     # Chi tiết thứ hạng từng câu khi benchmark model
 ├── eval_details.csv     # Chi tiết điểm từng câu của eval_full.py
 ├── eval_report.md       # Bảng tổng hợp kết quả eval_full.py
+├── Dockerfile           # Đóng gói FastAPI app + RAG pipeline
+├── docker-compose.yml   # Chạy container kèm mount Qdrant DB, output & cache HuggingFace
+├── .dockerignore        # Loại trừ dữ liệu thô, DB và .env khỏi Docker build context
 └── requirements.txt     # Danh sách thư viện Python
 ```
 
@@ -157,4 +161,64 @@ python bench.py
 
 # Đánh giá toàn diện RAG (Retrieval + Faithfulness + Citations)
 python eval_full.py
+```
+
+### 6. Kiểm thử hệ thống qua CLI (`test_cli.py`)
+```bash
+# Chạy toàn bộ test offline (mock Qdrant/LLM/model, chạy nhanh không tốn API)
+python test_cli.py -v
+
+# Lọc test theo tên (ví dụ chỉ test FastAPI app)
+python test_cli.py -v -k app
+
+# Smoke test trực tiếp với Qdrant DB & model thật trên máy
+python test_cli.py --live "thời gian thử việc tối đa"
+python test_cli.py --live "thời gian thử việc tối đa" --with-llm
+```
+
+---
+
+## 🐳 Deploy bằng Docker
+
+### Yêu cầu trước khi chạy
+1. Đã có file `.env` ở thư mục gốc (`GEMINI_API_KEY=...` hoặc `GROQ_API_KEY=...`).
+2. Đã index sẵn Qdrant DB vào `qdrant_db_vn/` (hoặc có `output/*.jsonl` để chạy `embed_luat.py` trong container).
+
+### Chạy nhanh với Docker Compose
+```bash
+# Build và khởi chạy ở chế độ nền
+docker compose up -d --build
+
+# Xem log khởi động (lần đầu sẽ tải Vietnamese_Embedding & bge-reranker-v2-m3 vào volume hf_cache)
+docker compose logs -f
+
+# Kiểm tra healthcheck
+curl http://localhost:8000/api/health
+```
+Mở trình duyệt tại: **http://localhost:8000**
+
+*(Nếu deploy trên server **chỉ có CPU** không có GPU NVIDIA, bạn có thể bỏ comment phần `USE_CPU_TORCH: "1"` trong [`docker-compose.yml`](docker-compose.yml) trước khi build để cài PyTorch bản CPU nhẹ hơn đáng kể.)*
+
+### Chạy Docker thuần (không dùng Compose)
+```bash
+# Build image (thêm --build-arg USE_CPU_TORCH=1 nếu dùng CPU)
+docker build -t vn-legal-rag .
+
+# Chạy container và mount DB + cache HuggingFace
+docker run -d --name vn-legal-rag \
+  -p 8000:8000 \
+  --env-file .env \
+  -v "${PWD}/qdrant_db_vn:/app/qdrant_db_vn" \
+  -v "${PWD}/output:/app/output" \
+  -v vn_legal_hf_cache:/app/.cache/huggingface \
+  vn-legal-rag
+```
+
+### Chạy test hoặc index lại bên trong container
+```bash
+# Chạy bộ test CLI trong container
+docker compose exec vn-legal python test_cli.py -v
+
+# Nếu mới thêm file .jsonl vào output/ và cần index lại vào qdrant_db_vn/
+docker compose exec vn-legal python embed_luat.py
 ```
