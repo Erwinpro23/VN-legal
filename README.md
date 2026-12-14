@@ -1,0 +1,160 @@
+# ⚖️ VN-Legal RAG — Hệ thống Hỏi đáp Pháp luật Lao động Việt Nam
+
+Hệ thống **Retrieval-Augmented Generation (RAG)** chuyên sâu cho lĩnh vực **Pháp luật Lao động & Bảo hiểm Việt Nam**, tích hợp trọn vẹn từ khâu bóc tách văn bản pháp luật (PDF scan OCR/VLM & Word giữ nguyên hyperlink/footnote), đánh chỉ mục vector vào Qdrant, truy xuất **Dense + Cross-Encoder Rerank**, tự động mở rộng **tham chiếu chéo giữa các Điều luật**, quản lý **bộ nhớ hội thoại nhiều lượt (multi-turn)**, giao diện Web FastAPI và bộ công cụ đánh giá định lượng đầy đủ (**Recall@k, MRR@10, Faithfulness, Citation Match & Grounded**).
+
+---
+
+## ✨ Điểm nổi bật
+
+- **Bóc tách văn bản pháp luật chuẩn cấu trúc (`Chương` / `Điều`)**:
+  - Hỗ trợ **PDF scan** bằng Tesseract OCR (`vie`) hoặc Vision-Language Model (`--engine vlm` qua Groq/HF API) và đọc trực tiếp **Word (`.docx` / `.doc`)** giữ nguyên bảng Markdown và footnote.
+  - Tự động nhận diện **Văn bản hợp nhất (VBHN)**: đọc chú thích sửa đổi/bãi bỏ để xác định `ngay_hieu_luc` và `tinh_trang` của từng Điều.
+  - Trích xuất **siêu liên kết tham chiếu (`tham_chieu`)** sang các Điều/văn bản khác.
+- **Truy xuất tối ưu cho tiếng Việt pháp lý (Dense + Rerank)**:
+  - Embedding: `AITeamVN/Vietnamese_Embedding` lưu trên **Qdrant** local (`qdrant_db_vn`), cắt chunk thông minh theo dòng (`MAX_CHARS = 3000`, `OVERLAP = 300`) kèm ngữ cảnh `văn bản | chương | điều`, chống trùng lặp bằng `uuid5` và kiểm tra thay đổi file bằng MD5.
+  - Reranking: Cross-encoder `BAAI/bge-reranker-v2-m3` chấm điểm lại cặp `(câu hỏi, đoạn luật)` và gộp theo `chunk_id`.
+- **Mở rộng tham chiếu chéo 1 tầng (`add_refs`)**:
+  - Sau khi tìm được top Điều luật, hệ thống tự động đọc cả link `tham_chieu` lẫn cụm `"Điều N [của <Văn bản>]"` trong nội dung để kéo thêm tối đa `MAX_REF = 3` Điều liên quan; nếu văn bản được dẫn chưa có trong DB sẽ gắn mục `Xem thêm` để LLM nhắc người dùng mà không bịa nội dung.
+- **Hội thoại nhiều lượt & chống lạc đề**:
+  - **Query Rewriter**: viết lại câu hỏi nối tiếp (lược chủ ngữ) thành câu độc lập dựa trên lịch sử hội thoại.
+  - **Topic Classifier**: lọc câu hỏi ngoài phạm vi pháp luật lao động/BHXH/việc làm trước khi gọi RAG.
+  - **Conversation Memory**: giữ `6` lượt gần nhất và tự động tóm tắt các lượt cũ khi vượt ngưỡng.
+  - **Trích dẫn bắt buộc**: ép LLM chỉ trả lời dựa trên `<tai_lieu>` và gắn nguồn theo định dạng `(Điều X, số hiệu văn bản)`.
+
+---
+
+## 🏗️ Kiến trúc hệ thống
+
+```mermaid
+flowchart LR
+    A["PDF Scan / DOCX"] -->|"extract_luat.py / docx_to_jsonl.py"| B["JSONL theo từng Điều"]
+    B -->|"embed_luat.py (Vietnamese_Embedding)"| C[("Qdrant DB")]
+    U["Câu hỏi người dùng"] -->|"rewrite_query + memory.py"| R["Câu hỏi độc lập"]
+    R -->|"is_legal_question"| F{"Liên quan pháp luật?"}
+    F -- "Không" --> O["Từ chối lịch sự"]
+    F -- "Có" --> S["search_luat.py: Dense Search"]
+    C --> S
+    S -->|"Top ứng viên"| RR["BAAI/bge-reranker-v2-m3"]
+    RR -->|"truy_van.py: add_refs"| X["Top K Điều + Tham chiếu chéo"]
+    X -->|"Gemini 2.5 Flash / Groq"| ANS["Câu trả lời + Trích dẫn Điều luật"]
+```
+
+---
+
+## 📚 Kho dữ liệu văn bản đã xử lý (11 văn bản — 973 Điều/chunk)
+
+| Văn bản | Số hiệu | Hiệu lực | Số Điều/chunk |
+| :--- | :--- | :---: | :---: |
+| Bộ luật Lao động *(VBHN 18/2026)* | `45/2019/QH14` | `2021-01-01` | 220 |
+| Luật An toàn, vệ sinh lao động | `84/2015/QH13` | `2016-07-01` | 93 |
+| Luật Bảo hiểm xã hội | `41/2024/QH15` | `2025-07-01` | 141 |
+| Luật Hợp tác xã | `17/2023/QH15` | `2024-07-01` | 115 |
+| Luật Người lao động VN đi làm việc ở nước ngoài theo HĐ | `69/2020/QH14` | `2022-01-01` | 74 |
+| Luật Việc làm | `74/2025/QH15` | `2026-01-01` | 55 |
+| Nghị định quy định tuổi nghỉ hưu | `135/2020/NĐ-CP` | `2021-01-01` | 42 |
+| Nghị định hướng dẫn Bộ luật Lao động | `145/2020/NĐ-CP` | `2021-02-01` | 135 |
+| Nghị định quy định mức lương tối thiểu | `293/2025/NĐ-CP` | `2026-01-01` | 5 |
+| Nghị định về đăng ký lao động & thị trường lao động | `318/2025/NĐ-CP` | `2026-01-01` | 25 |
+| Nghị định xử phạt VPHC lĩnh vực lao động, BHXH, XKLĐ | `283/2026/NĐ-CP` | `2026-09-10` | 68 |
+
+---
+
+## 📊 Kết quả thực nghiệm & So sánh
+
+Bộ đánh giá gồm **32 câu hỏi** trong [`eval_questions.csv`](eval_questions.csv) (bao phủ tra cứu trực tiếp, tính toán, liên văn bản và câu hỏi ngoài phạm vi dữ liệu để kiểm tra khả năng không bịa nguồn).
+
+### 1. So sánh Embedding Models (`bench.py` — [`bench_result.csv`](bench_result.csv))
+
+| Model & Chế độ tìm kiếm | Recall@1 | Recall@5 | MRR@10 |
+| :--- | :---: | :---: | :---: |
+| `BAAI/bge-m3` (Dense) | 0.625 | 0.875 | 0.745 |
+| `BAAI/bge-m3` (Hybrid: Dense + Sparse RRF) | 0.625 | **0.906** | 0.741 |
+| **`AITeamVN/Vietnamese_Embedding` (Dense)** | **0.688** | **0.906** | **0.788** |
+
+> **Nhận xét**: `AITeamVN/Vietnamese_Embedding` vượt trội hơn `BAAI/bge-m3` (cả Dense lẫn Hybrid) trên tập câu hỏi tiếng Việt pháp lý (`Recall@1` tăng từ `0.625` lên `0.688`, `MRR@10` tăng từ `0.745` lên `0.788`).
+
+### 2. Đánh giá tác động của Hybrid & Cross-Encoder Rerank (`eval_full.py` — [`eval_report.md`](eval_report.md))
+
+*Chạy trên cùng DB `BAAI/bge-m3` (`RETRIEVAL_K = 10`, `CONTEXT_K = 6`), Gen & Judge model: `gemini-2.5-flash`.*
+
+| Cấu hình | Recall@1 | Recall@5 | MRR@10 | Faithfulness | Đúng trích dẫn (Match) | Không bịa nguồn (Grounded) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **baseline** *(Dense)* | 0.625 | 0.875 | 0.745 | **1.000** | 0.844 | **0.914** |
+| **baseline + hybrid** | 0.625 | **0.906** | 0.741 | 0.992 | 0.812 | 0.818 |
+| **baseline + rerank** *(BAAI/bge-reranker-v2-m3)* | **0.719** | **0.906** | **0.818** | 0.994 | **0.906** | 0.880 |
+| **baseline + hybrid + rerank** | **0.719** | **0.906** | **0.818** | 0.996 | **0.906** | 0.870 |
+
+> **Kết luận kiến trúc cho production (`app.py`)**:
+> - Kết hợp **Dense + Cross-Encoder Rerank** giúp `Recall@1` tăng từ `0.625` → **`0.719`** (+9.4%), `MRR@10` từ `0.745` → **`0.818`**, và tỷ lệ trích dẫn đúng (`Match`) đạt **`0.906`**.
+> - Thêm **Hybrid** không cải thiện `Recall@1`/`Recall@5`/`MRR@10` khi đã có Rerank mà còn làm giảm nhẹ `CiteGrounded` (`0.880` → `0.870`), nên [`app.py`](app.py) được cấu hình chạy **Dense (`AITeamVN/Vietnamese_Embedding`) + Rerank (`BAAI/bge-reranker-v2-m3`)**, tắt Hybrid (`embed_luat.DENSE_ONLY = True`).
+
+---
+
+## 📁 Cấu trúc thư mục
+
+```text
+VN-legal/
+├── extract_luat.py      # Bóc tách PDF scan (Tesseract OCR / VLM) & Word -> Markdown -> JSONL
+├── docx_to_jsonl.py     # Chuyển .docx từ Thư viện Pháp luật -> JSONL kèm hyperlink tham chiếu
+├── embed_luat.py        # Chunking, tạo vector (Vietnamese_Embedding / bge-m3) & index vào Qdrant
+├── search_luat.py       # Tìm kiếm vector Qdrant + Cross-Encoder Rerank (bge-reranker-v2-m3)
+├── truy_van.py          # Prompt hệ thống, Query Rewriter, tham chiếu chéo 1 tầng & format context
+├── memory.py            # Quản lý lịch sử hội thoại multi-turn & tự tóm tắt lượt cũ
+├── app.py               # Backend FastAPI (Dense + Rerank, Gemini/Groq) phục vụ Web UI
+├── static/index.html    # Giao diện chat Web demo
+├── hoi_dap.py           # CLI hỏi đáp streaming multi-turn (Groq)
+├── bench.py             # So sánh các mô hình embedding (Recall@1, Recall@5, MRR@10)
+├── eval_full.py         # Đánh giá end-to-end (Retrieval + Faithfulness + Citation Match/Grounded)
+├── eval_questions.csv   # Bộ 32 câu hỏi chuẩn kèm đáp án & căn cứ pháp lý
+├── bench_result.csv     # Chi tiết thứ hạng từng câu khi benchmark model
+├── eval_details.csv     # Chi tiết điểm từng câu của eval_full.py
+├── eval_report.md       # Bảng tổng hợp kết quả eval_full.py
+└── requirements.txt     # Danh sách thư viện Python
+```
+
+---
+
+## 🚀 Hướng dẫn cài đặt & Chạy
+
+### 1. Cài đặt thư viện
+```bash
+pip install -r requirements.txt
+```
+*(Nếu dùng OCR PDF scan với `extract_luat.py`, cài thêm Tesseract OCR kèm gói ngôn ngữ tiếng Việt `vie`.)*
+
+### 2. Cấu hình API Key
+Tạo file `.env` ở thư mục gốc:
+```env
+GEMINI_API_KEY=your_gemini_api_key
+# Hoặc dùng Groq làm fallback / CLI hoi_dap.py:
+# GROQ_API_KEY=your_groq_api_key
+```
+
+### 3. Chuẩn bị dữ liệu & Đánh chỉ mục (Index)
+```bash
+# Bước 1 (tùy chọn): Bóc tách từ PDF hoặc DOCX ra thư mục output/
+python extract_luat.py "duong_dan/file.pdf"
+# hoặc với file Word:
+python docx_to_jsonl.py input/*.docx
+
+# Bước 2: Tạo vector & lưu vào Qdrant DB (qdrant_db_vn/)
+python embed_luat.py
+```
+
+### 4. Chạy ứng dụng Web (FastAPI)
+```bash
+python -m uvicorn app:app --reload
+```
+Mở trình duyệt tại: **http://127.0.0.1:8000**
+
+### 5. Chạy thử tìm kiếm / đánh giá qua CLI
+```bash
+# Tìm kiếm & rerank trực tiếp từ DB
+python search_luat.py "thời gian thử việc tối đa"
+
+# So sánh các mô hình embedding
+python bench.py
+
+# Đánh giá toàn diện RAG (Retrieval + Faithfulness + Citations)
+python eval_full.py
+```

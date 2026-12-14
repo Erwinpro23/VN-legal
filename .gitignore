@@ -30,7 +30,8 @@ output/
 *.docx
 *.jsonl
 bench_result.csv
-eval_cache.jsonl
+eval_cache.jsonl\
+PDF/
 
 # Logs & Temp
 *.log
