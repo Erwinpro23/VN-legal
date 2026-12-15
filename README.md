@@ -73,20 +73,20 @@ Bộ đánh giá gồm **32 câu hỏi** trong [`eval_questions.csv`](eval_quest
 
 > **Nhận xét**: `AITeamVN/Vietnamese_Embedding` vượt trội hơn `BAAI/bge-m3` (cả Dense lẫn Hybrid) trên tập câu hỏi tiếng Việt pháp lý (`Recall@1` tăng từ `0.625` lên `0.688`, `MRR@10` tăng từ `0.745` lên `0.788`).
 
-### 2. Đánh giá tác động của Hybrid & Cross-Encoder Rerank (`eval_full.py` — [`eval_report.md`](eval_report.md))
+### 2. Đánh giá tác động của Hybrid & Cross-Encoder Rerank (`eval_full.py` & `cham_lai.py`)
 
-*Chạy trên cùng DB `BAAI/bge-m3` (`RETRIEVAL_K = 10`, `CONTEXT_K = 6`), Gen & Judge model: `gemini-2.5-flash`.*
+*Chạy trên cùng DB `BAAI/bge-m3` (`RETRIEVAL_K = 10`, `CONTEXT_K = 6`), Gen & Judge model: `gemini-2.5-flash`. Điểm được tổng hợp qua [`cham_lai.py`](cham_lai.py) từ [`eval_details.csv`](eval_details.csv): **30 câu có đáp án** (tính Retrieval, Faithfulness, Match, Grounded) và **2 câu ngoài dữ liệu** (tính `Từ chối đúng`).*
 
-| Cấu hình | Recall@1 | Recall@5 | MRR@10 | Faithfulness | Đúng trích dẫn (Match) | Không bịa nguồn (Grounded) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **baseline** *(Dense)* | 0.625 | 0.875 | 0.745 | **1.000** | 0.844 | **0.914** |
-| **baseline + hybrid** | 0.625 | **0.906** | 0.741 | 0.992 | 0.812 | 0.818 |
-| **baseline + rerank** *(BAAI/bge-reranker-v2-m3)* | **0.719** | **0.906** | **0.818** | 0.994 | **0.906** | 0.880 |
-| **baseline + hybrid + rerank** | **0.719** | **0.906** | **0.818** | 0.996 | **0.906** | 0.870 |
+| Cấu hình | Recall@1 | Recall@5 | MRR@10 | Faithfulness | Đúng trích dẫn (Match) | Không bịa nguồn (Grounded) | Từ chối đúng |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **baseline** *(Dense)* | 0.667 | 0.933 | 0.794 | **1.000** | 0.900 | **0.975** | **1.000** |
+| **baseline + hybrid** | 0.667 | **0.967** | 0.790 | 0.992 | 0.867 | 0.872 | **1.000** |
+| **baseline + rerank** *(BAAI/bge-reranker-v2-m3)* | **0.767** | **0.967** | **0.872** | 0.993 | **0.967** | 0.939 | **1.000** |
+| **baseline + hybrid + rerank** | **0.767** | **0.967** | **0.872** | 0.996 | **0.967** | 0.928 | **1.000** |
 
 > **Kết luận kiến trúc cho production (`app.py`)**:
-> - Kết hợp **Dense + Cross-Encoder Rerank** giúp `Recall@1` tăng từ `0.625` → **`0.719`** (+9.4%), `MRR@10` từ `0.745` → **`0.818`**, và tỷ lệ trích dẫn đúng (`Match`) đạt **`0.906`**.
-> - Thêm **Hybrid** không cải thiện `Recall@1`/`Recall@5`/`MRR@10` khi đã có Rerank mà còn làm giảm nhẹ `CiteGrounded` (`0.880` → `0.870`), nên [`app.py`](app.py) được cấu hình chạy **Dense (`AITeamVN/Vietnamese_Embedding`) + Rerank (`BAAI/bge-reranker-v2-m3`)**, tắt Hybrid (`embed_luat.DENSE_ONLY = True`).
+> - Kết hợp **Dense + Cross-Encoder Rerank** giúp `Recall@1` tăng từ `0.667` → **`0.767`** (+10.0%), `MRR@10` từ `0.794` → **`0.872`**, tỷ lệ trích dẫn đúng (`Match`) đạt **`0.967`**, và tỷ lệ từ chối câu hỏi ngoài dữ liệu đạt **`1.000`**.
+> - Thêm **Hybrid** không cải thiện `Recall@1`/`Recall@5`/`MRR@10`/`Match` khi đã có Rerank mà còn làm giảm nhẹ `Grounded` (`0.939` → `0.928`), nên [`app.py`](app.py) được cấu hình chạy **Dense (`AITeamVN/Vietnamese_Embedding`) + Rerank (`BAAI/bge-reranker-v2-m3`)**, tắt Hybrid (`embed_luat.DENSE_ONLY = True`).
 
 ---
 
@@ -106,6 +106,7 @@ VN-legal/
 ├── test_cli.py          # Bộ kiểm thử CLI (offline unit/integration tests + live smoke)
 ├── bench.py             # So sánh các mô hình embedding (Recall@1, Recall@5, MRR@10)
 ├── eval_full.py         # Đánh giá end-to-end (Retrieval + Faithfulness + Citation Match/Grounded)
+├── cham_lai.py          # Tổng hợp lại điểm từ eval_details.csv, tách riêng câu ngoài dữ liệu
 ├── eval_questions.csv   # Bộ 32 câu hỏi chuẩn kèm đáp án & căn cứ pháp lý
 ├── bench_result.csv     # Chi tiết thứ hạng từng câu khi benchmark model
 ├── eval_details.csv     # Chi tiết điểm từng câu của eval_full.py
@@ -161,6 +162,9 @@ python bench.py
 
 # Đánh giá toàn diện RAG (Retrieval + Faithfulness + Citations)
 python eval_full.py
+
+# Tổng hợp điểm tách riêng câu ngoài dữ liệu (từ eval_details.csv)
+python cham_lai.py
 ```
 
 ### 6. Kiểm thử hệ thống qua CLI (`test_cli.py`)

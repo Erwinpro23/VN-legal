@@ -14,7 +14,6 @@ import re
 import sys
 
 import embed_luat as E
-import search_luat as S
 
 ENV_FILE = E.HERE / ".env"
 ENV_KEYS = []  # tên các biến đọc được từ .env (để báo lỗi, không in giá trị)
@@ -52,8 +51,8 @@ SYSTEM = """Bạn là trợ lý tư vấn pháp luật lao động Việt Nam.
 Quy tắc bắt buộc để đảm bảo tính trung thực:
 1. CHỈ trả lời dựa trên các đoạn văn bản pháp luật được cung cấp trong <tai_lieu>. Tuyệt đối KHÔNG sử dụng kiến thức bên ngoài, KHÔNG tự suy diễn, KHÔNG tự bổ sung số liệu, điều kiện hay ngoại lệ không có trong <tai_lieu>.
 2. Nếu có <lich_su> hội thoại, CHỈ dùng nó để hiểu ngữ cảnh câu hỏi hiện tại (ví dụ đối tượng đang nhắc tới); tuyệt đối KHÔNG dùng <lich_su> làm nguồn trích dẫn hay căn cứ pháp lý.
-3. Mỗi ý trả lời phải gắn trích dẫn riêng ngay sau nó theo đúng định dạng (Điều X, số hiệu văn bản), ví dụ (Điều 25, 45/2019/QH14). Nếu dẫn nhiều điều từ các văn bản khác nhau, tách thành từng cặp ngoặc riêng như (Điều 46, 45/2019/QH14) và (Điều 8, 145/2020/NĐ-CP).
-4. Chỉ trích dẫn đúng Điều và số hiệu văn bản có xuất hiện trong <tai_lieu>. Nếu <tai_lieu> không đủ thông tin để trả lời (hoặc thiếu phần nào), nói rõ là không tìm thấy quy định trong tài liệu được cung cấp.
+3. Mỗi ý trả lời phải gắn trích dẫn riêng ngay sau nó, chép đúng dòng "Trích dẫn:" của đoạn làm căn cứ, dạng (Điều X, số hiệu văn bản) hoặc (Phụ lục, số hiệu văn bản), ví dụ (Điều 25, 45/2019/QH14), (Phụ lục, 293/2025/NĐ-CP). Thông tin lấy từ phụ lục (danh mục địa bàn, bảng, biểu) thì trích Phụ lục, không trích Điều. Nếu dẫn nhiều điều từ các văn bản khác nhau, tách thành từng cặp ngoặc riêng như (Điều 46, 45/2019/QH14) và (Điều 8, 145/2020/NĐ-CP).
+4. Chỉ trích dẫn các Điều/Phụ lục có dòng "Trích dẫn:" trong <tai_lieu>. Điều chỉ được NHẮC TỚI bên trong nội dung một đoạn (vd. "theo Điều 2 của Luật này") mà không có đoạn riêng thì KHÔNG được trích; hãy trích đoạn đang nhắc tới nó. Nếu <tai_lieu> không đủ thông tin để trả lời (hoặc thiếu phần nào), nói rõ là không tìm thấy quy định trong tài liệu được cung cấp.
 5. Trả lời bằng tiếng Việt, ngắn gọn, rõ ràng, giữ nguyên các con số cụ thể (ngày, tháng, %, mức phạt) đúng như trong <tai_lieu>.
 6. Đoạn ghi "THAM CHIẾU" là Điều mà đoạn khác dẫn chiếu tới, dùng để làm rõ đoạn đó và được trích dẫn như đoạn thường. Dòng "Xem thêm" chỉ nêu tên văn bản KHÔNG có nội dung trong <tai_lieu>: chỉ được khuyên người dùng xem thêm văn bản đó, KHÔNG được nêu nội dung hay dùng nó làm căn cứ."""
 
@@ -199,7 +198,7 @@ def add_refs(hits, max_ref=MAX_REF):
 
 
 def retrieve(question, k=K, max_ref=MAX_REF):
-    return add_refs([h.payload for h in S.search(question, k=k, rerank=True)], max_ref)
+    return add_refs([h.payload for h in E.search(question, k=k, rerank=True)], max_ref)
 
 
 def label(p):
@@ -207,12 +206,46 @@ def label(p):
     return f"{p['van_ban']} ({p['so_hieu']}) - {p['tieu_de']}{phan}"
 
 
+def cite(p):
+    """Chuỗi trích dẫn chuẩn của một đoạn: (Điều 25, 45/2019/QH14) hoặc (Phụ lục I, 145/2020/NĐ-CP)."""
+    d = p["dieu"]
+    return f"({d if d.startswith('Phụ lục') else 'Điều ' + d}, {p['so_hieu']})"
+
+
+CITE = re.compile(r"\(([^()]*?\b(\d+/\d{4}/[A-ZĐ][A-ZĐ0-9-]*))\s*\)")  # cặp ngoặc có số hiệu
+CITE_DIEU = re.compile(r"Phụ lục(?:\s+[IVX]+\b)?|Điều\s+(\d+[a-zđ]?)")
+
+
+def parse_citations(answer):
+    """[(so_hieu, dieu)] theo thứ tự xuất hiện; dieu là "25" hoặc "Phụ lục"/"Phụ lục I" như payload."""
+    return [(m[2], d[1] or d[0]) for m in CITE.finditer(answer) for d in CITE_DIEU.finditer(m[1])]
+
+
+def loc_trich_dan(answer, hits):
+    """Bỏ các trích dẫn không có trong ngữ cảnh (LLM hay trích Điều chỉ được nhắc tới trong nội dung đoạn).
+    Trả về (câu trả lời đã lọc, [trích dẫn đã bỏ])."""
+    have = {(p["so_hieu"], p["dieu"]) for p in hits}
+    bo = []
+
+    def sua(m):
+        refs = [(m[2], d[1] or d[0]) for d in CITE_DIEU.finditer(m[1])]
+        giu = [r for r in refs if r in have]
+        bo.extend(r for r in refs if r not in have)
+        if len(giu) == len(refs):
+            return m[0]
+        return " ".join(cite({"so_hieu": sh, "dieu": d}) for sh, d in giu)
+
+    out = CITE.sub(sua, answer)
+    return re.sub(r"[ \t]+([.,;:])", r"\1", re.sub(r"[ \t]{2,}", " ", out)), bo
+
+
 def format_context(hits):
     """Ghép các đoạn luật thành khối ngữ cảnh đánh số [1], [2]... để LLM trích dẫn."""
     def one(i, p):
         tc = f"THAM CHIẾU (được dẫn từ [{p['tham_chieu_tu']}]) " if p.get("tham_chieu_tu") else ""
         xt = f"\nXem thêm (văn bản không có trong tài liệu): {'; '.join(p['xem_them'])}" if p.get("xem_them") else ""
-        return f"[{i}] {tc}{label(p)} | hiệu lực từ {p.get('ngay_hieu_luc') or '?'} | {p.get('tinh_trang') or ''}\n{p['noi_dung']}{xt}"
+        return (f"[{i}] {tc}{label(p)} | hiệu lực từ {p.get('ngay_hieu_luc') or '?'} | {p.get('tinh_trang') or ''}\n"
+                f"Trích dẫn: {cite(p)}\n{p['noi_dung']}{xt}")
     return "\n\n".join(one(i, p) for i, p in enumerate(hits, 1))
 
 
