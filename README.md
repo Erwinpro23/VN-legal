@@ -19,7 +19,7 @@ Hệ thống **Retrieval-Augmented Generation (RAG)** chuyên sâu cho lĩnh v�
   - **Query Rewriter**: viết lại câu hỏi nối tiếp (lược chủ ngữ) thành câu độc lập dựa trên lịch sử hội thoại.
   - **Topic Classifier**: lọc câu hỏi ngoài phạm vi pháp luật lao động/BHXH/việc làm trước khi gọi RAG.
   - **Conversation Memory**: giữ `6` lượt gần nhất và tự động tóm tắt các lượt cũ khi vượt ngưỡng.
-  - **Trích dẫn bắt buộc**: ép LLM chỉ trả lời dựa trên `<tai_lieu>` và gắn nguồn theo định dạng `(Điều X, số hiệu văn bản)`.
+  - **Trích dẫn bắt buộc & lọc trích dẫn (`cite`, `loc_trich_dan`)**: mỗi đoạn trong `<tai_lieu>` được gắn sẵn mẫu trích dẫn chuẩn `(Điều X, số hiệu văn bản)` / `(Phụ lục ..., số hiệu văn bản)`; `loc_trich_dan()` tự động loại bỏ các trích dẫn không có trong ngữ cảnh để tránh LLM trích nhầm Điều chỉ được nhắc gián tiếp.
 
 ---
 
@@ -75,7 +75,7 @@ Bộ đánh giá gồm **32 câu hỏi** trong [`eval_questions.csv`](eval_quest
 
 ### 2. Đánh giá tác động của Hybrid & Cross-Encoder Rerank (`eval_full.py` & `cham_lai.py`)
 
-*Chạy trên cùng DB `BAAI/bge-m3` (`RETRIEVAL_K = 10`, `CONTEXT_K = 6`), Gen & Judge model: `gemini-2.5-flash`. Điểm được tổng hợp qua [`cham_lai.py`](cham_lai.py) từ [`eval_details.csv`](eval_details.csv): **30 câu có đáp án** (tính Retrieval, Faithfulness, Match, Grounded) và **2 câu ngoài dữ liệu** (tính `Từ chối đúng`).*
+*Chạy trên cùng DB `BAAI/bge-m3` (`RETRIEVAL_K = 10`, `CONTEXT_K = 6`), Gen & Judge model: `gemini-2.5-flash`. Hệ thống tách riêng **30 câu có đáp án** (tính `Recall@1`, `Recall@5`, `MRR@10`, `Faithfulness`, `Match`, `Grounded`) và **2 câu ngoài dữ liệu** (tính `Từ chối đúng`), đồng thời áp dụng `loc_trich_dan()` trước khi chấm điểm trích dẫn.*
 
 | Cấu hình | Recall@1 | Recall@5 | MRR@10 | Faithfulness | Đúng trích dẫn (Match) | Không bịa nguồn (Grounded) | Từ chối đúng |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -98,7 +98,7 @@ VN-legal/
 ├── docx_to_jsonl.py     # Chuyển .docx từ Thư viện Pháp luật -> JSONL kèm hyperlink tham chiếu
 ├── embed_luat.py        # Chunking, tạo vector (Vietnamese_Embedding / bge-m3) & index vào Qdrant
 ├── search_luat.py       # Tìm kiếm vector Qdrant + Cross-Encoder Rerank (bge-reranker-v2-m3)
-├── truy_van.py          # Prompt hệ thống, Query Rewriter, tham chiếu chéo 1 tầng & format context
+├── truy_van.py          # Prompt hệ thống, Query Rewriter, tham chiếu chéo, format context & lọc trích dẫn
 ├── memory.py            # Quản lý lịch sử hội thoại multi-turn & tự tóm tắt lượt cũ
 ├── app.py               # Backend FastAPI (Dense + Rerank, Gemini/Groq) phục vụ Web UI
 ├── static/index.html    # Giao diện chat Web demo
@@ -160,10 +160,12 @@ python search_luat.py "thời gian thử việc tối đa"
 # So sánh các mô hình embedding
 python bench.py
 
-# Đánh giá toàn diện RAG (Retrieval + Faithfulness + Citations)
+# Đánh giá toàn diện RAG (Retrieval + Faithfulness + Citations + Từ chối đúng)
 python eval_full.py
 
-# Tổng hợp điểm tách riêng câu ngoài dữ liệu (từ eval_details.csv)
+# Tính lại bảng điểm từ eval_details.csv (không gọi lại LLM API)
+python eval_full.py --cham-lai eval_details.csv
+# hoặc dùng script độc lập:
 python cham_lai.py
 ```
 

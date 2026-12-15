@@ -1,13 +1,16 @@
 """Đánh giá toàn diện hệ thống RAG Pháp luật:
 - Truy xuất (Retrieval): Recall@1, Recall@5, MRR@10
 - Sinh câu trả lời (Generation): Faithfulness (LLM-as-judge), Độ đúng trích dẫn (Citation Match & Grounded)
-- So sánh 3 cấu hình: baseline, baseline + hybrid, baseline + rerank
+- So sánh 4 cấu hình: baseline, + hybrid, + rerank, + hybrid + rerank
+- Câu ngoài dữ liệu (cột dieu trống): không tính vào R@k / Match / Grounded, chấm riêng "Từ chối đúng"
+- Trích dẫn không có trong ngữ cảnh bị lọc bỏ (loc_trich_dan) trước khi chấm, giống lúc hỏi đáp thật
 
 Chạy:
     python eval_full.py                  # chạy đầy đủ 60 câu cho cả 3 cấu hình
     python eval_full.py --limit 5        # test nhanh 5 câu đầu
     python eval_full.py --retrieval-only # chỉ đo Recall@k và MRR@10 (không gọi Groq)
     python eval_full.py --reset          # xóa cache cũ và chạy lại từ đầu
+    python eval_full.py --cham-lai eval_details.csv  # chỉ tính lại bảng điểm từ file chi tiết cũ
 """
 import argparse
 import csv
@@ -16,6 +19,7 @@ import os
 import re
 import sys
 import time
+from collections import defaultdict
 from pathlib import Path
 
 from openai import APIStatusError, OpenAI
@@ -23,7 +27,7 @@ from openai import APIStatusError, OpenAI
 import bench as B
 import embed_luat as E
 import search_luat as S
-from truy_van import SYSTEM, format_context, load_env
+from truy_van import SYSTEM, format_context, load_env, loc_trich_dan
 
 load_env()
 
@@ -188,6 +192,32 @@ def judge_faithfulness(client, judge_model: str, contexts: list[dict], answer: s
     return {"total_claims": 1, "supported_claims": 0, "faithfulness": 0.0, "reason": f"Parse lỗi: {raw[:120]}"}
 
 
+def ngoai_du_lieu(gt):
+    return not gt.rpartition(":")[2].strip()  # "so_hieu:" hoặc ":" = không có Điều đúng
+
+
+def tong_hop(rows):
+    """{config: {cột: điểm trung bình}}"""
+    g = defaultdict(lambda: defaultdict(list))
+    ngoai = defaultdict(int)
+    for r in rows:
+        s = g[r["config"]]
+        if ngoai_du_lieu(r["gt"]):
+            ngoai[r["config"]] += 1
+            if "citations" in r:  # --retrieval-only không có câu trả lời để chấm
+                s["tu_choi"].append(float(not r["citations"].strip()))
+            continue
+        rank = int(r["rank"]) if r["rank"].strip().isdigit() else None
+        s["R@1"].append(float(rank == 1))
+        s["R@5"].append(float(bool(rank) and rank <= 5))
+        s["MRR"].append(1 / rank if rank else 0.0)
+        for col in ("faithfulness", "citation_match", "citation_grounded"):
+            if col in r:
+                s[col].append(float(r[col] or 0))
+    return {c: {k: sum(v) / len(v) for k, v in s.items()} | {"n": len(s["R@1"]), "n_ngoai": ngoai[c]}
+            for c, s in g.items()}
+
+
 def load_cache(path: Path) -> dict:
     cache = {}
     if not path.is_file():
@@ -205,7 +235,7 @@ def append_cache(path: Path, record: dict):
 
 
 def run_eval(args):
-    questions = B.load_questions(args.questions)
+    questions = B.load_questions(args.questions, ngoai=True)
     if args.limit:
         questions = questions[:args.limit]
     print(f"Đánh giá {len(questions)} câu hỏi từ {args.questions}")
@@ -229,7 +259,6 @@ def run_eval(args):
         )
         print(f"Provider: {prov} | Gen: {gen_model} | Judge: {judge_model}")
 
-    summary = {}
     detail_rows = []
 
     for cfg in CONFIGS:
@@ -238,27 +267,24 @@ def run_eval(args):
         use_rerank = cfg["rerank"]
         print(f"\n=== Đang chạy: {cname} ===")
 
-        ranks = []
-        faith_scores, match_scores, ground_scores = [], [], []
 
         for idx, q in enumerate(questions, 1):
             hits = S.search(q["question"], k=RETRIEVAL_K, rerank=use_rerank, rerank_candidates=20)
             rank = next((i for i, h in enumerate(hits, 1) if B.is_hit(h.payload, q)), None)
-            ranks.append(rank)
 
             row = {
                 "config": cname,
                 "question": q["question"],
                 "gt": f"{q['so_hieu']}:{q['dieu']}",
-                "rank": rank or f">{RETRIEVAL_K}",
+                "rank": str(rank or f">{RETRIEVAL_K}"),
             }
 
             if not args.retrieval_only:
                 key = (cname, q["question"])
+                contexts = [h.payload for h in hits[:CONTEXT_K]]
                 if key in cache:
                     rec = cache[key]
                 else:
-                    contexts = [h.payload for h in hits[:CONTEXT_K]]
                     resp = call_llm_with_retry(
                         client,
                         model=gen_model,
@@ -272,26 +298,17 @@ def run_eval(args):
                             },
                         ],
                     )
-                    answer = strip_think(resp.choices[0].message.content)
-                    c_match, c_ground, cites = eval_citations(answer, q["answers"], contexts)
+                    answer, _ = loc_trich_dan(strip_think(resp.choices[0].message.content), contexts)
                     j = judge_faithfulness(client, judge_model, contexts, answer)
-                    rec = {
-                        "config": cname,
-                        "question": q["question"],
-                        "rank": rank,
-                        "answer": answer,
-                        "citations": cites,
-                        "citation_match": c_match,
-                        "citation_grounded": c_ground,
-                        **j,
-                    }
+                    rec = {"config": cname, "question": q["question"], "rank": rank, "answer": answer, **j}
                     append_cache(cache_path, rec)
                     cache[key] = rec
                     time.sleep(delay_sec)
+                # chấm trích dẫn lại mỗi lần (rẻ, không gọi API): cache cũ chưa lọc cũng được lọc như câu mới
+                rec["answer"], _ = loc_trich_dan(rec["answer"], contexts)
+                rec["citation_match"], rec["citation_grounded"], rec["citations"] = eval_citations(
+                    rec["answer"], q["answers"], contexts)
 
-                faith_scores.append(rec["faithfulness"])
-                match_scores.append(rec["citation_match"])
-                ground_scores.append(rec["citation_grounded"])
                 row.update({
                     "faithfulness": f"{rec['faithfulness']:.2f}",
                     "citation_match": rec["citation_match"],
@@ -305,35 +322,29 @@ def run_eval(args):
 
             detail_rows.append(row)
 
-        n = len(ranks)
-        summary[cname] = {
-            "R@1": sum(r == 1 for r in ranks if r) / n,
-            "R@5": sum(r <= 5 for r in ranks if r) / n,
-            "MRR@10": sum(1 / r for r in ranks if r) / n,
-            "Faithfulness": (sum(faith_scores) / n) if faith_scores else None,
-            "CiteMatch": (sum(match_scores) / n) if match_scores else None,
-            "CiteGrounded": (sum(ground_scores) / n) if ground_scores else None,
-        }
-
-    print_and_save_report(summary, detail_rows, args.retrieval_only, gen_model, judge_model)
+    print_and_save_report(tong_hop(detail_rows), detail_rows, args.retrieval_only, gen_model, judge_model)
     for c in E._clients.values():
         c.close()
 
 
-def print_and_save_report(summary: dict, detail_rows: list[dict], retrieval_only: bool, gen_model: str, judge_model: str):
+def bang_diem(summary: dict) -> str:
     def fmt(val):
         return f"{val:.3f}" if val is not None else "N/A"
 
+    cols = ["R@1", "R@5", "MRR", "faithfulness", "citation_match", "citation_grounded", "tu_choi"]
     lines = [
-        "| Cấu hình | Recall@1 | Recall@5 | MRR@10 | Faithfulness | Đúng trích dẫn (Match) | Không bịa nguồn (Grounded) |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Cấu hình | Recall@1 | Recall@5 | MRR@10 | Faithfulness | Đúng trích dẫn (Match) | Không bịa nguồn (Grounded) | Từ chối đúng |",
+        "| :--- |" + " :---: |" * len(cols),
     ]
     for name, s in summary.items():
-        lines.append(
-            f"| **{name}** | {fmt(s['R@1'])} | {fmt(s['R@5'])} | {fmt(s['MRR@10'])} | "
-            f"{fmt(s['Faithfulness'])} | {fmt(s['CiteMatch'])} | {fmt(s['CiteGrounded'])} |"
-        )
-    table = "\n".join(lines)
+        lines.append(f"| **{name}** | " + " | ".join(fmt(s.get(c)) for c in cols) + " |")
+    n = next(iter(summary.values()))
+    return "\n".join(lines) + (f"\n\n{n['n']} câu có đáp án (tính R@k, Faithfulness, Match, Grounded), "
+                               f"{n['n_ngoai']} câu ngoài dữ liệu (chỉ tính Từ chối đúng).")
+
+
+def print_and_save_report(summary: dict, detail_rows: list[dict], retrieval_only: bool, gen_model: str, judge_model: str):
+    table = bang_diem(summary)
 
     print("\n================ BẢNG SO SÁNH KẾT QUẢ ================\n")
     print(table)
@@ -364,7 +375,13 @@ def main():
                     help="Chọn LLM provider (auto = ưu tiên GEMINI_API_KEY nếu có)")
     ap.add_argument("--gen-model", default=None)
     ap.add_argument("--judge-model", default=None)
-    run_eval(ap.parse_args())
+    ap.add_argument("--cham-lai", metavar="CSV", help="Không chạy eval, chỉ tính lại bảng điểm từ eval_details.csv cũ")
+    args = ap.parse_args()
+    if args.cham_lai:
+        with open(args.cham_lai, encoding="utf-8-sig", newline="") as f:
+            print(bang_diem(tong_hop(list(csv.DictReader(f)))))
+        return
+    run_eval(args)
 
 
 if __name__ == "__main__":

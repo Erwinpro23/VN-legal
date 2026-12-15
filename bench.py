@@ -13,7 +13,6 @@ import csv
 import sys
 
 import embed_luat as E
-import search_luat as S
 
 MODELS = {  # tên: (model HuggingFace, thư mục DB, chỉ dùng dense?)
     "bge-m3 hybrid": ("BAAI/bge-m3", "qdrant_db", False),
@@ -23,11 +22,15 @@ MODELS = {  # tên: (model HuggingFace, thư mục DB, chỉ dùng dense?)
 K = 10
 
 
-def load_questions(path):
+def load_questions(path, ngoai=False):
+    """ngoai=True giữ cả câu ngoài dữ liệu (dieu trống, answers rỗng) để eval_full.py chấm "Từ chối đúng"."""
     with open(path, encoding="utf-8-sig", newline="") as f:
-        rows = [r for r in csv.DictReader(f) if r.get("question", "").strip()]
+        # dieu trống = câu ngoài dữ liệu (để thử LLM từ chối), không tính vào R@k / MRR
+        rows = [r for r in csv.DictReader(f)
+                if r.get("question", "").strip() and (ngoai or (r.get("dieu") or "").strip())]
     for r in rows:
         r["so_hieu"] = r.get("so_hieu", "").strip()
+        r["dieu"] = (r.get("dieu") or "").strip()
         r["answers"] = set()  # {(so_hieu hoặc "", dieu)}
         for d in filter(None, (x.strip() for x in r["dieu"].split("|"))):
             sh, _, dieu = d.rpartition(":")
@@ -54,7 +57,7 @@ def check_labels(questions):
 def evaluate(questions):
     ranks = []
     for q in questions:
-        hits = S.search(q["question"], k=K)
+        hits = E.search(q["question"], k=K)
         ranks.append(next((i for i, h in enumerate(hits, 1) if is_hit(h.payload, q)), None))
     n = len(ranks)
     return ranks, {
