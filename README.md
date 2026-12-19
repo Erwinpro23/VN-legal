@@ -61,7 +61,9 @@ flowchart LR
 
 ## 📊 Kết quả thực nghiệm & So sánh
 
-Bộ đánh giá gồm **32 câu hỏi** trong [`eval_questions.csv`](eval_questions.csv) (bao phủ tra cứu trực tiếp, tính toán, liên văn bản và câu hỏi ngoài phạm vi dữ liệu để kiểm tra khả năng không bịa nguồn).
+Bộ đánh giá gồm **64 câu hỏi** (60 câu có đáp án + 4 câu ngoài dữ liệu) trong [`eval_questions.csv`](eval_questions.csv), bao phủ tra cứu trực tiếp, tính toán, liên văn bản và câu hỏi ngoài phạm vi dữ liệu để kiểm tra khả năng không bịa nguồn. Có thể chạy lại trên GPU Kaggle theo [`kaggle/HUONG_DAN_KAGGLE.md`](kaggle/HUONG_DAN_KAGGLE.md).
+
+> ⚠️ Các bảng điểm bên dưới là kết quả của **bộ 32 câu cũ** (30 có đáp án + 2 ngoài dữ liệu); cần chạy lại với bộ 64 câu để cập nhật.
 
 ### 1. So sánh Embedding Models (`bench.py` — [`bench_result.csv`](bench_result.csv))
 
@@ -107,7 +109,8 @@ VN-legal/
 ├── bench.py             # So sánh các mô hình embedding (Recall@1, Recall@5, MRR@10)
 ├── eval_full.py         # Đánh giá end-to-end (Retrieval + Faithfulness + Citation Match/Grounded)
 ├── cham_lai.py          # Tổng hợp lại điểm từ eval_details.csv, tách riêng câu ngoài dữ liệu
-├── eval_questions.csv   # Bộ 32 câu hỏi chuẩn kèm đáp án & căn cứ pháp lý
+├── eval_questions.csv   # Bộ 64 câu hỏi chuẩn (60 có đáp án + 4 ngoài dữ liệu) kèm đáp án & căn cứ pháp lý
+├── kaggle/              # Notebook + hướng dẫn chạy đánh giá trên Kaggle (kaggle_eval.ipynb, make_dataset.ps1)
 ├── bench_result.csv     # Chi tiết thứ hạng từng câu khi benchmark model
 ├── eval_details.csv     # Chi tiết điểm từng câu của eval_full.py
 ├── eval_report.md       # Bảng tổng hợp kết quả eval_full.py

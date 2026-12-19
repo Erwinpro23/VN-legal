@@ -6,7 +6,8 @@
 - Trích dẫn không có trong ngữ cảnh bị lọc bỏ (loc_trich_dan) trước khi chấm, giống lúc hỏi đáp thật
 
 Chạy:
-    python eval_full.py                  # chạy đầy đủ 60 câu cho cả 3 cấu hình
+    python eval_full.py                  # chạy đầy đủ toàn bộ câu hỏi cho cả 4 cấu hình
+    python eval_full.py --configs "baseline,baseline + rerank"   # chỉ chạy 2 cấu hình (đỡ tốn quota LLM)
     python eval_full.py --limit 5        # test nhanh 5 câu đầu
     python eval_full.py --retrieval-only # chỉ đo Recall@k và MRR@10 (không gọi Groq)
     python eval_full.py --reset          # xóa cache cũ và chạy lại từ đầu
@@ -261,7 +262,15 @@ def run_eval(args):
 
     detail_rows = []
 
+    chon = [x.strip() for x in args.configs.split(",")] if args.configs else None
+    if chon:
+        sai = [x for x in chon if x not in {c["name"] for c in CONFIGS}]
+        if sai:
+            sys.exit(f"--configs không có: {sai}. Tên hợp lệ: {[c['name'] for c in CONFIGS]}")
+
     for cfg in CONFIGS:
+        if chon and cfg["name"] not in chon:
+            continue
         cname = cfg["name"]
         E.DENSE_ONLY = cfg["dense_only"]
         use_rerank = cfg["rerank"]
@@ -373,6 +382,8 @@ def main():
     ap.add_argument("--reset", action="store_true", help="Xóa eval_cache.jsonl để chạy lại từ đầu")
     ap.add_argument("--provider", choices=["auto", "gemini", "groq"], default="auto",
                     help="Chọn LLM provider (auto = ưu tiên GEMINI_API_KEY nếu có)")
+    ap.add_argument("--configs", default=None,
+                    help='Chỉ chạy một số cấu hình, ngăn bằng dấu phẩy, vd. "baseline,baseline + rerank" (mặc định: cả 4)')
     ap.add_argument("--gen-model", default=None)
     ap.add_argument("--judge-model", default=None)
     ap.add_argument("--cham-lai", metavar="CSV", help="Không chạy eval, chỉ tính lại bảng điểm từ eval_details.csv cũ")

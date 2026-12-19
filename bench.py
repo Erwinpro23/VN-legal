@@ -13,6 +13,7 @@ import csv
 import sys
 
 import embed_luat as E
+import search_luat as S
 
 MODELS = {  # tên: (model HuggingFace, thư mục DB, chỉ dùng dense?)
     "bge-m3 hybrid": ("BAAI/bge-m3", "qdrant_db", False),
@@ -57,7 +58,7 @@ def check_labels(questions):
 def evaluate(questions):
     ranks = []
     for q in questions:
-        hits = E.search(q["question"], k=K)
+        hits = S.search(q["question"], k=K)
         ranks.append(next((i for i, h in enumerate(hits, 1) if is_hit(h.payload, q)), None))
     n = len(ranks)
     return ranks, {
