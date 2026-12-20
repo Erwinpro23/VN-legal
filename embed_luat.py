@@ -7,6 +7,10 @@ from pathlib import Path
 
 from qdrant_client import QdrantClient, models
 
+# Windows ghi output ra file/pipe bằng cp1252 nên in tiếng Việt sẽ sập. Đặt ở đây vì app.py, bench.py... đều import file này.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 HERE = Path(__file__).resolve().parent
 DB_PATH = HERE / "qdrant_db_vn"
 COLLECTION = "luat_lao_dong"
