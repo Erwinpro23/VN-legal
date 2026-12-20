@@ -4,6 +4,12 @@ Hệ thống **Retrieval-Augmented Generation (RAG)** chuyên sâu cho lĩnh v�
 
 ---
 
+## 🖥️ Giao diện Demo
+
+![Giao diện Web Demo – Trợ Lý Pháp Luật Lao Động](Screenshot%202026-12-20%20205553.png)
+
+---
+
 ## ✨ Điểm nổi bật
 
 - **Bóc tách văn bản pháp luật chuẩn cấu trúc (`Chương` / `Điều`)**:
