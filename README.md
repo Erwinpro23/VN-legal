@@ -20,7 +20,7 @@ Hệ thống **Retrieval-Augmented Generation (RAG)** chuyên sâu cho lĩnh v�
 
 ## 🖥️ Giao diện Demo
 
-![Giao diện Web Demo – Trợ Lý Pháp Luật Lao Động](demo-picture.png)
+![Giao diện Web Demo – Trợ Lý Pháp Luật Lao Động](demo-picture)
 
 ---
 
