@@ -24,11 +24,13 @@ models/
 # Raw Legal Documents & Generated Outputs
 data/
 input/
-output/
+output/*
 *.pdf
 *.doc
 *.docx
 *.jsonl
+# du lieu luat da boc tach, can de chay du an
+!output/*.jsonl
 bench_result.csv
 eval_cache.jsonl\
 PDF/
