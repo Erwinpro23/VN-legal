@@ -61,32 +61,38 @@ flowchart LR
 
 ## 📊 Kết quả thực nghiệm & So sánh
 
-Bộ đánh giá gồm **32 câu hỏi** trong [`eval_questions.csv`](eval_questions.csv) (bao phủ tra cứu trực tiếp, tính toán, liên văn bản và câu hỏi ngoài phạm vi dữ liệu để kiểm tra khả năng không bịa nguồn).
+Bộ đánh giá gồm **100 câu hỏi** (90 câu có đáp án + 10 câu ngoài dữ liệu) trong [`eval_questions.csv`](eval_questions.csv), bao phủ tra cứu trực tiếp, tính toán, liên văn bản và câu hỏi ngoài phạm vi dữ liệu để kiểm tra khả năng không bịa nguồn. Có thể chạy lại trên GPU Kaggle theo [`kaggle/HUONG_DAN_KAGGLE.md`](kaggle/HUONG_DAN_KAGGLE.md).
 
 ### 1. So sánh Embedding Models (`bench.py` — [`bench_result.csv`](bench_result.csv))
 
+*90 câu có đáp án.*
+
 | Model & Chế độ tìm kiếm | Recall@1 | Recall@5 | MRR@10 |
 | :--- | :---: | :---: | :---: |
-| `BAAI/bge-m3` (Dense) | 0.625 | 0.875 | 0.745 |
-| `BAAI/bge-m3` (Hybrid: Dense + Sparse RRF) | 0.625 | **0.906** | 0.741 |
-| **`AITeamVN/Vietnamese_Embedding` (Dense)** | **0.688** | **0.906** | **0.788** |
+| `BAAI/bge-m3` (Dense) | 0.733 | 0.956 | 0.837 |
+| `BAAI/bge-m3` (Hybrid: Dense + Sparse RRF) | 0.778 | 0.978 | 0.867 |
+| **`AITeamVN/Vietnamese_Embedding` (Dense)** | **0.811** | **0.989** | **0.889** |
 
-> **Nhận xét**: `AITeamVN/Vietnamese_Embedding` vượt trội hơn `BAAI/bge-m3` (cả Dense lẫn Hybrid) trên tập câu hỏi tiếng Việt pháp lý (`Recall@1` tăng từ `0.625` lên `0.688`, `MRR@10` tăng từ `0.745` lên `0.788`).
+> **Nhận xét**: `AITeamVN/Vietnamese_Embedding` (Dense) cao hơn cả hai chế độ của `BAAI/bge-m3` trên bộ câu hỏi này (`Recall@1` `0.733` → `0.811`, `MRR@10` `0.837` → `0.889` so với Dense).
 
 ### 2. Đánh giá tác động của Hybrid & Cross-Encoder Rerank (`eval_full.py` & `cham_lai.py`)
 
-*Chạy trên cùng DB `BAAI/bge-m3` (`RETRIEVAL_K = 10`, `CONTEXT_K = 6`), Gen & Judge model: `gemini-2.5-flash`. Hệ thống tách riêng **30 câu có đáp án** (tính `Recall@1`, `Recall@5`, `MRR@10`, `Faithfulness`, `Match`, `Grounded`) và **2 câu ngoài dữ liệu** (tính `Từ chối đúng`), đồng thời áp dụng `loc_trich_dan()` trước khi chấm điểm trích dẫn.*
+*Chạy trên cùng DB `BAAI/bge-m3` (`RETRIEVAL_K = 10`, `CONTEXT_K = 6`), Gen & Judge model: `gemini-2.5-flash`. **90 câu có đáp án** dùng để tính `Recall@1`, `Recall@5`, `MRR@10`, `Faithfulness`, `Match`, `Grounded`; **10 câu ngoài dữ liệu** chỉ tính `Từ chối đúng`. Trích dẫn được lọc bằng `loc_trich_dan()` trước khi chấm.*
 
 | Cấu hình | Recall@1 | Recall@5 | MRR@10 | Faithfulness | Đúng trích dẫn (Match) | Không bịa nguồn (Grounded) | Từ chối đúng |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **baseline** *(Dense)* | 0.667 | 0.933 | 0.794 | **1.000** | 0.900 | **0.975** | **1.000** |
-| **baseline + hybrid** | 0.667 | **0.967** | 0.790 | 0.992 | 0.867 | 0.872 | **1.000** |
-| **baseline + rerank** *(BAAI/bge-reranker-v2-m3)* | **0.767** | **0.967** | **0.872** | 0.993 | **0.967** | 0.939 | **1.000** |
-| **baseline + hybrid + rerank** | **0.767** | **0.967** | **0.872** | 0.996 | **0.967** | 0.928 | **1.000** |
+| **baseline** *(Dense)* | 0.733 | 0.956 | 0.837 | 0.992 | 0.944 | **0.986** | **1.000** |
+| **baseline + hybrid** | 0.778 | 0.978 | 0.867 | **0.993** | 0.933 | 0.954 | 0.900 |
+| **baseline + rerank** *(BAAI/bge-reranker-v2-m3)* | **0.889** | **0.989** | **0.941** | 0.990 | **0.989** | 0.967 | 0.800 |
+| **baseline + hybrid + rerank** | 0.878 | 0.978 | 0.930 | 0.984 | 0.978 | 0.960 | 0.900 |
+
+**Lưu ý khi đọc số liệu:**
+- Câu trả lời của 32 câu đầu (cả 4 cấu hình) được sinh bằng **prompt cũ**, 68 câu còn lại bằng prompt hiện tại, nên `Faithfulness`, `Match`, `Grounded`, `Từ chối đúng` là số liệu trộn hai prompt. `Recall` và `MRR` không bị ảnh hưởng.
+- `Từ chối đúng` đang chấm chặt: hễ câu trả lời có trích dẫn là tính không từ chối. Cả 4 lượt bị trừ điểm đều nói rõ là không tìm thấy quy định, rồi dẫn thêm một Điều liên quan.
 
 > **Kết luận kiến trúc cho production (`app.py`)**:
-> - Kết hợp **Dense + Cross-Encoder Rerank** giúp `Recall@1` tăng từ `0.667` → **`0.767`** (+10.0%), `MRR@10` từ `0.794` → **`0.872`**, tỷ lệ trích dẫn đúng (`Match`) đạt **`0.967`**, và tỷ lệ từ chối câu hỏi ngoài dữ liệu đạt **`1.000`**.
-> - Thêm **Hybrid** không cải thiện `Recall@1`/`Recall@5`/`MRR@10`/`Match` khi đã có Rerank mà còn làm giảm nhẹ `Grounded` (`0.939` → `0.928`), nên [`app.py`](app.py) được cấu hình chạy **Dense (`AITeamVN/Vietnamese_Embedding`) + Rerank (`BAAI/bge-reranker-v2-m3`)**, tắt Hybrid (`embed_luat.DENSE_ONLY = True`).
+> - **Cross-Encoder Rerank** giúp `Recall@1` tăng từ `0.733` → **`0.889`**, `MRR@10` từ `0.837` → **`0.941`**, tỷ lệ trích dẫn đúng (`Match`) từ `0.944` → **`0.989`**; đổi lại `Grounded` giảm nhẹ (`0.986` → `0.967`).
+> - Khi đã có Rerank, thêm **Hybrid** không cải thiện `Recall`, `MRR` hay `Match`, nên [`app.py`](app.py) chạy **Dense (`AITeamVN/Vietnamese_Embedding`) + Rerank (`BAAI/bge-reranker-v2-m3`)**, tắt Hybrid (`embed_luat.DENSE_ONLY = True`). Tổ hợp embedding này với Rerank chưa được đo trong `eval_full.py`.
 
 ---
 
@@ -107,7 +113,8 @@ VN-legal/
 ├── bench.py             # So sánh các mô hình embedding (Recall@1, Recall@5, MRR@10)
 ├── eval_full.py         # Đánh giá end-to-end (Retrieval + Faithfulness + Citation Match/Grounded)
 ├── cham_lai.py          # Tổng hợp lại điểm từ eval_details.csv, tách riêng câu ngoài dữ liệu
-├── eval_questions.csv   # Bộ 32 câu hỏi chuẩn kèm đáp án & căn cứ pháp lý
+├── eval_questions.csv   # Bộ 100 câu hỏi chuẩn (90 có đáp án + 10 ngoài dữ liệu) kèm đáp án & căn cứ pháp lý
+├── kaggle/              # Notebook + hướng dẫn chạy đánh giá trên Kaggle (kaggle_eval.ipynb, make_dataset.ps1)
 ├── bench_result.csv     # Chi tiết thứ hạng từng câu khi benchmark model
 ├── eval_details.csv     # Chi tiết điểm từng câu của eval_full.py
 ├── eval_report.md       # Bảng tổng hợp kết quả eval_full.py
