@@ -61,7 +61,7 @@ flowchart LR
 
 ## 📊 Kết quả thực nghiệm & So sánh
 
-Bộ đánh giá gồm **100 câu hỏi** (90 câu có đáp án + 10 câu ngoài dữ liệu) trong [`eval_questions.csv`](eval_questions.csv), bao phủ tra cứu trực tiếp, tính toán, liên văn bản và câu hỏi ngoài phạm vi dữ liệu để kiểm tra khả năng không bịa nguồn. Có thể chạy lại trên GPU Kaggle theo [`kaggle/HUONG_DAN_KAGGLE.md`](kaggle/HUONG_DAN_KAGGLE.md).
+Bộ đánh giá gồm **100 câu hỏi** (90 câu có đáp án + 10 câu ngoài dữ liệu) trong [`eval_questions.csv`](eval_questions.csv), bao phủ tra cứu trực tiếp, tính toán, liên văn bản và câu hỏi ngoài phạm vi dữ liệu để kiểm tra khả năng không bịa nguồn.
 
 ### 1. So sánh Embedding Models (`bench.py` — [`bench_result.csv`](bench_result.csv))
 
@@ -108,13 +108,13 @@ VN-legal/
 ├── memory.py            # Quản lý lịch sử hội thoại multi-turn & tự tóm tắt lượt cũ
 ├── app.py               # Backend FastAPI (Dense + Rerank, Gemini/Groq) phục vụ Web UI
 ├── static/index.html    # Giao diện chat Web demo
-├── hoi_dap.py           # CLI hỏi đáp streaming multi-turn (Groq)
+├── hoi_dap.py           # CLI hỏi đáp streaming multi-turn (Gemini)
 ├── test_cli.py          # Bộ kiểm thử CLI (offline unit/integration tests + live smoke)
 ├── bench.py             # So sánh các mô hình embedding (Recall@1, Recall@5, MRR@10)
+├── extract_links.py     # Trích hyperlink trỏ sang văn bản khác (docx_to_jsonl.py dùng)
 ├── eval_full.py         # Đánh giá end-to-end (Retrieval + Faithfulness + Citation Match/Grounded)
 ├── cham_lai.py          # Tổng hợp lại điểm từ eval_details.csv, tách riêng câu ngoài dữ liệu
 ├── eval_questions.csv   # Bộ 100 câu hỏi chuẩn (90 có đáp án + 10 ngoài dữ liệu) kèm đáp án & căn cứ pháp lý
-├── kaggle/              # Notebook + hướng dẫn chạy đánh giá trên Kaggle (kaggle_eval.ipynb, make_dataset.ps1)
 ├── bench_result.csv     # Chi tiết thứ hạng từng câu khi benchmark model
 ├── eval_details.csv     # Chi tiết điểm từng câu của eval_full.py
 ├── eval_report.md       # Bảng tổng hợp kết quả eval_full.py
@@ -138,7 +138,7 @@ pip install -r requirements.txt
 Tạo file `.env` ở thư mục gốc:
 ```env
 GEMINI_API_KEY=your_gemini_api_key
-# Hoặc dùng Groq làm fallback / CLI hoi_dap.py:
+# Hoặc dùng Groq thay cho Gemini (app.py, eval_full.py):
 # GROQ_API_KEY=your_groq_api_key
 ```
 

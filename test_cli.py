@@ -307,7 +307,7 @@ class TestCLIEntrypoints(unittest.TestCase):
         if HAS_EXTRACT_LINKS:
             cmds.append([sys.executable, str(ROOT / "docx_to_jsonl.py"), "--test"])
         for cmd in cmds:
-            proc = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+            proc = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
             self.assertEqual(proc.returncode, 0, msg=f"Failed: {cmd}\nSTDERR:\n{proc.stderr}")
 
 
@@ -354,4 +354,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows chuyển hướng output mặc định cp1252
     main()
