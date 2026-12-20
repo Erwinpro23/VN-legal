@@ -18,7 +18,7 @@ Nộp đủ hồ sơ hưởng trợ cấp thất nghiệp rồi thì từ ngày 
 Mức lương tối thiểu vùng I năm 2026 theo tháng và theo giờ là bao nhiêu?,293/2025/NĐ-CP,3,2,1,1
 "Công ty tôi ở phường Điện Biên Phủ, tỉnh Điện Biên thì áp dụng lương tối thiểu vùng mấy, bao nhiêu tiền?",293/2025/NĐ-CP,Phụ lục|3,2,2,2
 "Tôi làm ở vùng I, được trả lương theo tuần 1.200.000 đồng/tuần, làm đủ giờ thì mức đó có thấp hơn lương tối thiểu không?",293/2025/NĐ-CP,4|3,1,1,1
-Khu công nghiệp nằm vắt qua hai địa bàn có mức lương tối thiểu khác nhau thì doanh nghiệp trong đó áp dụng mức nào?,293/2025/NĐ-CP,3,3,2,1
+Khu công nghiệp nằm vắt qua hai địa bàn có mức lương tối thiểu khác nhau thì doanh nghiệp trong đó áp dụng mức nào?,293/2025/NĐ-CP,3,2,2,1
 Tôi là công chức nhà nước thì có phải đăng ký lao động theo quy định mới không?,318/2025/NĐ-CP,3,1,1,1
 "Tôi làm tự do, không đóng bảo hiểm xã hội bắt buộc thì đăng ký lao động bằng cách nào?",318/2025/NĐ-CP,6,1,1,2
 "Hồ sơ của tôi chỉ ghi năm sinh, không có ngày tháng thì thời điểm nghỉ hưu được xác định thế nào?",135/2020/NĐ-CP,3,2,>10,1
@@ -29,5 +29,63 @@ Tôi là công chức nhà nước thì có phải đăng ký lao động theo q
 "Công ty trả lương thử việc cho tôi chỉ bằng 80% lương chính thức thì có vi phạm không, bị phạt bao nhiêu?",283/2026/NĐ-CP,16|7|45/2019/QH14:26,1,1,1
 Doanh nghiệp trả lương thấp hơn lương tối thiểu vùng cho 8 công nhân thì bị phạt bao nhiêu tiền?,283/2026/NĐ-CP,23|7,1,1,1
 Công ty đăng ký mức lương đóng bảo hiểm xã hội thấp hơn lương thật của tôi thì bị xử phạt thế nào?,283/2026/NĐ-CP,44,5,3,5
-Phí trước bạ khi mua xe máy mới là bao nhiêu phần trăm?,,,>10,>10,>10
-Thủ tục đăng ký kết hôn với người nước ngoài gồm những giấy tờ gì?,,,>10,>10,>10
+"Hợp đồng lao động xác định thời hạn được ký tối đa bao lâu, và hết hạn mà tôi vẫn đi làm, hai bên không ký hợp đồng mới thì sao?",45/2019/QH14,20,1,1,1
+"Tôi làm cho công ty đúng 4 năm (chưa đóng bảo hiểm thất nghiệp), hết hạn hợp đồng thì nghỉ, lương bình quân 6 tháng liền kề là 12 triệu đồng/tháng. Công ty phải trả trợ cấp thôi việc bao nhiêu?",45/2019/QH14,46|145/2020/NĐ-CP:8,1,1,1
+"Công ty cho tôi thôi việc vì thay đổi cơ cấu, công nghệ. Tôi làm 18 tháng (chưa đóng bảo hiểm thất nghiệp), lương bình quân 10 triệu đồng/tháng thì được trợ cấp mất việc làm tối thiểu bao nhiêu?",45/2019/QH14,47|145/2020/NĐ-CP:8,1,1,1
+"Lương theo giờ của tôi là 50.000 đồng, nếu làm việc vào ban đêm (không phải làm thêm giờ) thì mỗi giờ được trả ít nhất bao nhiêu?",45/2019/QH14,98|145/2020/NĐ-CP:56,1,1,1
+Công ty trừ lương để bắt tôi bồi thường vì làm hỏng máy móc thì mỗi tháng được trừ tối đa bao nhiêu?,45/2019/QH14,102|129,1,1,1
+"Tôi làm văn phòng (điều kiện lao động bình thường), đã làm cho công ty đủ 10 năm thì mỗi năm được nghỉ phép năm bao nhiêu ngày?",45/2019/QH14,113|114,1,1,1
+"Tôi kết hôn thì được nghỉ bao nhiêu ngày mà vẫn hưởng nguyên lương, con tôi kết hôn thì sao?",45/2019/QH14,115,1,1,1
+Tôi làm ca đêm 8 tiếng thì được nghỉ giữa giờ ít nhất bao lâu?,45/2019/QH14,109|145/2020/NĐ-CP:64,1,1,2
+Thời giờ làm việc bình thường tối đa một ngày và một tuần là bao nhiêu giờ?,45/2019/QH14,105,1,1,1
+Công ty chậm đóng bảo hiểm xã hội bắt buộc cho người lao động thì bị phạt theo mức nào?,283/2026/NĐ-CP,43|7,1,1,1
+Công ty phát hiện tôi vi phạm nội quy từ 8 tháng trước mới xử lý kỷ luật thì có còn thời hiệu không?,45/2019/QH14,123,1,1,1
+Tôi tự ý nghỉ việc không có lý do chính đáng bao nhiêu ngày thì công ty có thể sa thải?,45/2019/QH14,125,1,1,1
+Công ty tạm đình chỉ công việc của tôi để xác minh vi phạm thì tối đa bao lâu và trong thời gian đó tôi được trả bao nhiêu lương?,45/2019/QH14,128,1,1,1
+Lao động nữ sinh con thứ hai thì được nghỉ thai sản tổng cộng bao nhiêu tháng?,45/2019/QH14,139|41/2024/QH15:53,1,1,1
+"Vợ tôi sinh con phải mổ, tôi đang đóng bảo hiểm xã hội bắt buộc thì được nghỉ chế độ thai sản bao nhiêu ngày?",41/2024/QH15,53,1,1,1
+"Con tôi 14 tuổi đi làm cho cửa hàng thì được làm tối đa bao nhiêu giờ mỗi ngày, có được làm thêm giờ hay làm ban đêm không?",45/2019/QH14,146,1,1,1
+Lao động nữ làm việc trong điều kiện bình thường nghỉ hưu vào năm 2026 thì phải đủ bao nhiêu tuổi?,135/2020/NĐ-CP,4|45/2019/QH14:169,1,2,1
+"Tôi làm văn phòng, đã đóng bảo hiểm xã hội bắt buộc 16 năm thì một năm được nghỉ ốm hưởng chế độ ốm đau tối đa bao nhiêu ngày?",41/2024/QH15,43,1,1,1
+"Tôi đã đóng bảo hiểm xã hội bắt buộc đúng 15 năm, đến tuổi nghỉ hưu thì có được hưởng lương hưu không?",41/2024/QH15,64,1,1,1
+"Lao động nam đóng bảo hiểm xã hội đủ 25 năm, đủ điều kiện nghỉ hưu thì lương hưu hằng tháng bằng bao nhiêu phần trăm mức bình quân tiền lương đóng BHXH?",41/2024/QH15,66,1,1,1
+Tôi đã đủ tuổi hưởng lương hưu nhưng mới đóng bảo hiểm xã hội 8 năm thì có được rút bảo hiểm xã hội một lần không?,41/2024/QH15,70,2,2,2
+Tỷ lệ đóng bảo hiểm xã hội bắt buộc tính trên tiền lương làm căn cứ đóng vào từng quỹ là bao nhiêu phần trăm?,41/2024/QH15,32,1,1,3
+Đi làm về bị tai nạn trên đường từ chỗ làm về nhà thì có được hưởng chế độ tai nạn lao động không?,84/2015/QH13,45,1,1,1
+"Tôi bị tai nạn lao động, giám định suy giảm 10% khả năng lao động thì được hưởng trợ cấp một lần hay hằng tháng, và tính theo mức lương cơ sở là bao nhiêu lần (chưa kể khoản theo số năm đóng)?",84/2015/QH13,48,1,1,2
+Tai nạn lao động làm chết người thì công ty phải báo cho cơ quan nào?,84/2015/QH13,34,1,1,1
+Công ty giữ bản chính bằng đại học của tôi khi ký hợp đồng lao động thì bị phạt bao nhiêu?,283/2026/NĐ-CP,15|7,3,2,1
+Tôi mới đóng bảo hiểm thất nghiệp 10 tháng rồi nghỉ việc thì có được hưởng trợ cấp thất nghiệp không?,74/2025/QH15,38,1,1,1
+Mức đóng bảo hiểm thất nghiệp của người lao động và của doanh nghiệp là bao nhiêu phần trăm?,74/2025/QH15,33,1,1,1
+"Một thành viên chính thức của hợp tác xã được góp vốn tối đa bao nhiêu phần trăm vốn điều lệ, và phải góp đủ vốn trong bao lâu?",17/2023/QH15,74,1,1,1
+"Tôi đi làm việc ở nước ngoài theo hợp đồng 24 tháng, lương 1.000 USD/tháng thì doanh nghiệp đưa đi được thu tiền dịch vụ của tôi tối đa bao nhiêu?",69/2020/QH14,23,1,1,1
+Tôi ký hợp đồng lao động chỉ 3 tuần thì công ty có được bắt thử việc không?,45/2019/QH14,24,2,2,2
+"Công ty được tạm chuyển tôi sang làm việc khác hợp đồng tối đa bao lâu trong một năm, và lương tính thế nào?",45/2019/QH14,29,1,1,1
+"Tôi ký hợp đồng không xác định thời hạn, công ty muốn cho nghỉ vì cho rằng tôi thường xuyên không hoàn thành công việc thì phải báo trước bao lâu?",45/2019/QH14,36,2,3,1
+Tôi đang nghỉ phép năm thì công ty có được đơn phương chấm dứt hợp đồng lao động với tôi không?,45/2019/QH14,37,2,4,3
+Công ty đơn phương đuổi việc tôi trái luật và tôi muốn đi làm lại thì công ty phải trả cho tôi những gì?,45/2019/QH14,41,1,1,1
+Sau khi tôi nghỉ việc thì công ty có bao nhiêu ngày để thanh toán hết các khoản tiền cho tôi?,45/2019/QH14,48,1,1,1
+Công ty gặp sự cố bất khả kháng nên trả lương trễ 20 ngày thì tôi có được đền bù gì không?,45/2019/QH14,97,1,1,3
+Giờ làm việc ban đêm được tính từ mấy giờ đến mấy giờ?,45/2019/QH14,106,1,1,1
+"Mỗi tuần người lao động được nghỉ ít nhất bao lâu, và nếu do chu kỳ lao động không nghỉ hằng tuần được thì sao?",45/2019/QH14,111,1,1,1
+Tôi đi làm trễ thì công ty có được phạt tiền hoặc cắt lương thay cho việc xử lý kỷ luật không?,45/2019/QH14,127,3,7,1
+Lao động nữ đang nuôi con dưới 12 tháng tuổi được nghỉ bao nhiêu phút mỗi ngày trong giờ làm mà vẫn hưởng đủ lương?,45/2019/QH14,137,2,2,1
+Tranh chấp lao động cá nhân thì tôi có thời hạn bao lâu để yêu cầu Tòa án giải quyết?,45/2019/QH14,190,1,1,1
+"Con tôi 2 tuổi bị ốm, tôi đang đóng bảo hiểm xã hội bắt buộc thì một năm được nghỉ chăm con tối đa bao nhiêu ngày?",41/2024/QH15,44,1,1,1
+"Tiền lương đóng bảo hiểm xã hội của tôi là 12 triệu đồng/tháng, nghỉ ốm thông thường 10 ngày làm việc thì được trợ cấp ốm đau bao nhiêu?",41/2024/QH15,45,1,1,1
+"Khi mang thai, tôi được nghỉ đi khám thai hưởng chế độ thai sản tối đa mấy lần, mỗi lần mấy ngày?",41/2024/QH15,51,1,1,1
+Tôi bị sảy thai khi thai 8 tuần thì được nghỉ hưởng chế độ thai sản tối đa bao nhiêu ngày?,41/2024/QH15,52,1,1,1
+Sinh con thì ngoài trợ cấp thai sản hằng tháng còn được trợ cấp một lần bao nhiêu cho mỗi con?,41/2024/QH15,58,1,2,1
+"Mức bình quân tiền lương đóng bảo hiểm xã hội 6 tháng trước khi sinh của tôi là 10 triệu đồng, nghỉ sinh con 6 tháng thì tổng trợ cấp thai sản (chưa kể trợ cấp một lần) là bao nhiêu?",41/2024/QH15,59|53,1,2,1
+Người làm công việc có yêu cầu nghiêm ngặt về an toàn lao động có bắt buộc phải được huấn luyện và cấp thẻ an toàn trước khi làm không?,84/2015/QH13,14,1,1,1
+"Công nhân làm nghề nặng nhọc, độc hại thì công ty phải tổ chức khám sức khỏe bao lâu một lần?",84/2015/QH13,21,1,1,1
+"Tôi bị tai nạn lao động không do lỗi của mình, suy giảm 20% khả năng lao động thì công ty phải bồi thường ít nhất bao nhiêu tháng lương?",84/2015/QH13,38,1,4,1
+Đang hưởng trợ cấp thất nghiệp mà 3 tháng liên tục tôi không thông báo tìm kiếm việc làm thì sao?,74/2025/QH15,41,2,2,2
+Công ty xuất khẩu lao động có được thu tiền môi giới của người lao động không?,69/2020/QH14,7,>10,>10,3
+Tiền ký quỹ tôi nộp khi đi làm việc ở nước ngoài có được lấy lại không?,69/2020/QH14,25,2,2,1
+"Đại hội thành viên hợp tác xã họp thường niên mấy lần một năm, và từ bao nhiêu thành viên thì được tổ chức đại hội đại biểu?",17/2023/QH15,57,1,1,1
+Đồng nghiệp nhắn tin qua điện thoại có nội dung gợi ý tình dục ngoài giờ làm thì có bị coi là quấy rối tình dục tại nơi làm việc không?,145/2020/NĐ-CP,84,1,1,1
+Tôi nghỉ hẳn và không còn nhu cầu đi làm nữa thì điều chỉnh thông tin đăng ký lao động bằng cách nào?,318/2025/NĐ-CP,7,1,1,1
+Công ty bắt tôi làm thêm giờ dù tôi không đồng ý thì bị phạt bao nhiêu?,283/2026/NĐ-CP,24|7,1,1,1
+Công ty có 15 người lao động nhưng không có nội quy lao động bằng văn bản thì bị phạt bao nhiêu?,283/2026/NĐ-CP,25|7,1,1,1
+Doanh nghiệp bắt lao động nữ mang thai tháng thứ 8 làm ca đêm thì bị xử phạt bao nhiêu?,283/2026/NĐ-CP,26|7|45/2019/QH14:137,1,1,1
