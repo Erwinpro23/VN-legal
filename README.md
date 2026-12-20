@@ -4,6 +4,20 @@ Hệ thống **Retrieval-Augmented Generation (RAG)** chuyên sâu cho lĩnh v�
 
 ---
 
+## 🎯 Kết quả nổi bật
+
+Đo trên **100 câu hỏi** (90 câu có đáp án + 10 câu ngoài dữ liệu), thêm Cross-Encoder Rerank vào Dense Search:
+
+| Chỉ số | Dense | Dense + Rerank |
+| :--- | :---: | :---: |
+| Recall@1 | 0.733 | **0.889** |
+| MRR@10 | 0.837 | **0.941** |
+| Đúng trích dẫn | 0.944 | **0.989** |
+
+*Bảng này đo với embedding `BAAI/bge-m3`. Cách đo, đủ 4 cấu hình và các lưu ý ở mục [Kết quả thực nghiệm](#kết-quả) bên dưới.*
+
+---
+
 ## 🖥️ Giao diện Demo
 
 ![Giao diện Web Demo – Trợ Lý Pháp Luật Lao Động](Screenshot%202026-12-20%20205553.png)
@@ -64,6 +78,8 @@ flowchart LR
 | Nghị định xử phạt VPHC lĩnh vực lao động, BHXH, XKLĐ | `283/2026/NĐ-CP` | `2026-09-10` | 68 |
 
 ---
+
+<a id="kết-quả"></a>
 
 ## 📊 Kết quả thực nghiệm & So sánh
 
@@ -141,7 +157,7 @@ pip install -r requirements.txt
 *(Nếu dùng OCR PDF scan với `extract_luat.py`, cài thêm Tesseract OCR kèm gói ngôn ngữ tiếng Việt `vie`.)*
 
 ### 2. Cấu hình API Key
-Tạo file `.env` ở thư mục gốc:
+Chép `.env.example` thành `.env` ở thư mục gốc rồi điền key:
 ```env
 GEMINI_API_KEY=your_gemini_api_key
 # Hoặc dùng Groq thay cho Gemini (app.py, eval_full.py):
